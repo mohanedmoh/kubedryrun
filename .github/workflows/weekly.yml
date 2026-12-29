@@ -1,0 +1,27 @@
+# Proves every scenario again, because images and tools change even when this repository does not.
+name: weekly
+
+on:
+  schedule:
+  - cron: "17 4 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  scenarios:
+    strategy:
+      fail-fast: false
+      matrix:
+        machine: [ubuntu-latest, ubuntu-24.04-arm]
+        how: ["", --together]
+    runs-on: ${{ matrix.machine }}
+    timeout-minutes: 90
+    steps:
+    - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      with:
+        persist-credentials: false
+    - run: ./dryrun test ${{ matrix.how }}
+    - if: failure()
+      run: cat .kubedryrun/kind.log || true

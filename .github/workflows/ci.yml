@@ -1,0 +1,83 @@
+name: ci
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  quick:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    outputs:
+      engine: ${{ steps.affected.outputs.engine }}
+      scenarios: ${{ steps.affected.outputs.scenarios }}
+    steps:
+    - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      with:
+        fetch-depth: 0
+        persist-credentials: false
+    - run: shellcheck dryrun tests/wrapper.sh engine/checks.sh
+    - run: sh tests/wrapper.sh
+    - run: ./dryrun unit
+    - run: ./dryrun lint
+    - name: Find out what this change affects
+      id: affected
+      env:
+        BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+      run: |
+        # Without a commit to compare with, for example after the first push, everything counts as changed
+        git cat-file -e "$BASE^{commit}" 2>/dev/null || BASE=$(git hash-object -t tree /dev/null)
+        git diff --name-only --no-renames -z "$BASE" HEAD | xargs -0 ./dryrun affected | tee -a "$GITHUB_OUTPUT"
+
+  # Every group of scenarios gets a machine of its own
+  prove:
+    needs: quick
+    if: needs.quick.outputs.scenarios != '[]'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        names: ${{ fromJSON(needs.quick.outputs.scenarios) }}
+    steps:
+    - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      with:
+        persist-credentials: false
+    - run: |
+        # shellcheck disable=SC2086 # several names
+        ./dryrun test $NAMES
+      env:
+        NAMES: ${{ matrix.names }}
+    - if: failure()
+      run: cat .kubedryrun/kind.log || true
+
+  engine:
+    needs: quick
+    if: needs.quick.outputs.engine == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+    - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      with:
+        persist-credentials: false
+    - run: ./dryrun unit --cluster engine/tests/cluster
+    - if: failure()
+      run: cat .kubedryrun/kind.log || true
+
+  # The one check that a pull request needs. GitHub counts a skipped job as passed, so without this job
+  # a pull request could be merged although "quick" failed and "prove" never ran.
+  ok:
+    if: always()
+    needs: [quick, prove, engine]
+    runs-on: ubuntu-latest
+    steps:
+    - run: exit 1
+      if: contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled')
