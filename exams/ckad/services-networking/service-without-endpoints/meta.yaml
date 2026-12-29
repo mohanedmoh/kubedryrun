@@ -1,0 +1,7 @@
+title: Find out why a Service does not answer
+skills: [services]
+namespace: radio
+minutes: 6
+docs:
+- https://kubernetes.io/docs/tasks/debug/debug-application/debug-service/
+- https://kubernetes.io/docs/concepts/services-networking/service/
