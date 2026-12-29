@@ -1,0 +1,39 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: ferry-blue
+  labels:
+    app: ferry
+    version: blue
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: ferry
+      version: blue
+  template:
+    metadata:
+      labels:
+        app: ferry
+        version: blue
+    spec:
+      containers:
+      - name: nginx
+        image: nginx:1.28-alpine
+        ports:
+        - containerPort: 80
+        readinessProbe:
+          httpGet:
+            port: 80
+          periodSeconds: 1
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: ferry
+spec:
+  selector:
+    app: ferry
+    version: blue
+  ports:
+  - port: 80
