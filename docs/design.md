@@ -4,8 +4,6 @@ kubedryrun is a practice exam for the CKAD that anyone can extend. One rule shap
 
 > A scenario is only merged when its checks fail on an untouched cluster and pass after its solution, on the Kubernetes version the real exam uses.
 
-The timed exam in the browser is still being built. Where this page describes the exam page, the score of a whole exam or the picking of tasks, it describes the plan. The rest works.
-
 ## Goals
 
 **For learners**
@@ -111,10 +109,28 @@ Adding up plain points would be simpler, but it can pass a weak candidate. In on
 - The number of tasks per domain follows the official weights: 3/3/3/4/3 for 16 CKAD tasks.
 - Inside a domain, what was never tried comes first, then what was tried longest ago. Wrong answers do not come first, because the last report has just shown their solution.
 - Every scenario belongs to one exam, one domain and at least one official skill.
+- `exam --seed <number>` ignores your results and gives the same tasks each time, as long as the scenarios are the same.
+- With fewer scenarios than tasks, the exam is shorter and has less time, in the same proportion.
+
+## The clock
+
+It runs in the engine and is saved every second, so a reload or a crash does not change the time left. It only runs while you can work: it stops when the engine stops, while a restarted cluster wakes up, and while a cluster is built again. Somebody could use that to pause an exam. That is their own business, because nobody else sees the result.
+
+Every task is graded once before the clock starts. Anything above 0 points means that a setup is broken, and the exam does not start.
+
+## The page and its terminal
+
+The engine serves the page, and a container named `base` serves the terminal. Like the first machine in the real exam, `base` has an `ssh` client and no `kubectl`. The shell in it survives a reload of the page.
+
+The terminal has no port of its own. The page passes everything on, so there is one port to open and one place to guard. The page listens on `127.0.0.1`. That alone would not be enough, because any website can send requests to your own machine through your browser. So the page wants a key that is in the printed address, and refuses requests from other origins.
+
+Until the exam is over, the page gets no solutions, no titles and no names of scenarios or checks.
 
 ## An unfinished exam is protected
 
-It keeps its clusters and its own copy of the scenarios until it is finished, also when the repository is updated in between. `try`, `test` and `down` refuse to run, because they would wipe the work.
+It keeps its clusters and its own copy of the scenarios until it is finished, also when the repository is updated in between. `try`, `test` and `down` refuse to run, because they would wipe the work. `exam --discard` throws the exam away.
+
+It remembers each cluster by the ID of its `kube-system` namespace. If a cluster was replaced, the work on it is gone, and its tasks are "not graded".
 
 Resetting one task never rebuilds a cluster by itself, because other tasks live there.
 
@@ -142,6 +158,7 @@ Tried before any of the engine was written, on a Linux machine with 8 CPUs and 1
 | Memory | 0.7 to 1 GB per cluster |
 | Disk | 1.3 GB once for the node image, plus 1.6 GB per cluster |
 | Cluster stopped and started again | Answers after 15 seconds, with all work intact |
+| Both clusters of an exam stopped and started again | Everything is ready after about a minute |
 | Idle cluster | No change to its 307 objects in five minutes |
 | Reset of 24 objects of 21 kinds | 15 to 20 seconds |
 | inotify instances | About 50 per cluster, plus 2 per Pod |

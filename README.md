@@ -2,7 +2,9 @@
 
 Practice exams for the Certified Kubernetes Application Developer (CKAD), on your own machine. Every question has a solution, and both are tested on a real cluster before the question is added.
 
-You can practise single questions in the terminal today. The timed exam in the browser is still being built.
+An exam opens in your browser: the question on the left, a terminal on the right, and a clock. At the end you get a score by the official weights and the reason for every lost point. You can also practise single questions, in the browser or in your own terminal.
+
+There are ten questions so far, so an exam has ten tasks and 75 minutes. With 16 questions it will have the full 16 tasks and two hours. [Yours](#add-a-question) could be the next one.
 
 ## Start
 
@@ -11,10 +13,22 @@ You only need [Docker](https://docs.docker.com/get-docker/). Everything else run
 ```sh
 git clone https://github.com/mohanedmoh/kubedryrun
 cd kubedryrun
+./dryrun exam
+```
+
+The first start downloads the images and creates two clusters, which takes a few minutes. Then `./dryrun` prints an address for your browser, and the clock starts. As in the real exam, every task names a host, and you go there with `ssh`.
+
+If kubedryrun runs on another machine, forward the port in that address to your own, for example with `ssh -L 49153:localhost:49153 <machine>`.
+
+Ctrl+C closes the page and stops the clock. `./dryrun exam` goes on where you stopped, with all your work still there.
+
+## Practise one question
+
+```sh
 ./dryrun try allow-frontend-only
 ```
 
-The first start downloads the images and creates a cluster, which takes a few minutes. After that a question is ready within half a minute. You read it, solve it in a shell on the exam host, and type `exit`. In this example, the policy in `policy.yaml` forgets to say who may connect:
+You read the question, solve it in a shell on the exam host, and type `exit`. With `--browser` you get the same question on the exam page. In this example, the policy in `policy.yaml` forgets to say who may connect:
 
 ```
 Only the frontend may reach the API  (6 points, about 8 minutes)
@@ -56,7 +70,11 @@ Checking ...
 ./dryrun try <name>                  solve it in a shell, and get it graded
 ./dryrun try --failed                everything that you tried but did not solve
 ./dryrun try --skill <skill>         everything on one official skill
-./dryrun reset <name>                start one question again, for example while you work on it
+./dryrun try <name> --browser        solve it on the exam page
+./dryrun exam [<exam>]               a timed exam in the browser, or go on with an unfinished one
+./dryrun exam --seed <number>        the same number gives the same tasks, whatever you tried before
+./dryrun exam --discard              throw an unfinished exam away
+./dryrun reset <name or number>      start one question again, while you practise or during an exam
 ./dryrun list [--skill <skill>]      all scenarios by domain, with your last result
 ./dryrun progress                    what is solved so far, and which skills are weakest
 ./dryrun down                        remove our clusters and containers
@@ -80,7 +98,7 @@ If a cluster does not start because of too few inotify instances, `./dryrun` pri
 
 ## How it differs from the real exam
 
-The questions are our own. They follow the [official curriculum](https://github.com/cncf/curriculum) and the Kubernetes version of the exam, but none of them comes from a real exam. The real one runs in a remote desktop, which this project does not copy. Ingress is served by Traefik, because ingress-nginx was retired in March 2026.
+The questions are our own. They follow the [official curriculum](https://github.com/cncf/curriculum) and the Kubernetes version of the exam, but none of them comes from a real exam. The real one runs in a remote desktop, which this project does not copy. It also has no button to start a task again, as far as we know. Here it has one. Ingress is served by Traefik, because ingress-nginx was retired in March 2026.
 
 ## Remove it
 
