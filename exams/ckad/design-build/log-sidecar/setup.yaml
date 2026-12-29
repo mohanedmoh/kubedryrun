@@ -1,0 +1,26 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: oven
+spec:
+  selector:
+    matchLabels:
+      app: oven
+  template:
+    metadata:
+      labels:
+        app: oven
+    spec:
+      terminationGracePeriodSeconds: 1
+      containers:
+      - name: oven
+        image: busybox:1.37
+        command: [sh, -c]
+        args:
+        - |
+          mkdir -p /var/log/oven
+          echo "oven $(cat /proc/sys/kernel/random/uuid) is on" > /var/log/oven/oven.log
+          while true; do
+            echo "$(date) one more bread is ready" >> /var/log/oven/oven.log
+            sleep 2
+          done

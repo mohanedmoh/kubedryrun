@@ -1,0 +1,7 @@
+title: Show a log file with a sidecar
+skills: [multi-container, logs]
+namespace: bakery
+minutes: 8
+docs:
+- https://kubernetes.io/docs/concepts/cluster-administration/logging/
+- https://kubernetes.io/docs/concepts/workloads/pods/sidecar-containers/
