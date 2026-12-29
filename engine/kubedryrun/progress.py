@@ -129,10 +129,11 @@ def summary() -> str:
         shares: dict[str, list[tuple[float, str]]] = {}
         for s in scenarios:
             if (n := now[s.name]).total and n.state != "solved":
-                shares.setdefault(s.skills[0], []).append((n.points / n.total, s.name))
+                share = 0 if n.state == "solved with help" else n.points / n.total
+                shares.setdefault(s.skills[0], []).append((share, s.name))
         weakest = sorted((sum(share for share, _ in tried) / len(tried), skill) for skill, tried in shares.items())
         if weakest:
-            lines += ["", "Weakest skills, by the points of your last attempts:"]
+            lines += ["", "Weakest skills, by the points of your last attempts. Solved with help counts as 0%:"]
         for share, skill in weakest[:5]:
             names = " ".join(name for _, name in shares[skill])
             lines.append(f"  {skill}  {share:.0%}  ./dryrun try {names}")

@@ -14,7 +14,7 @@ cd kubedryrun
 ./dryrun try allow-frontend-only
 ```
 
-The first start downloads the images and creates a cluster, which takes a few minutes. After that a question is ready within seconds. You read it, solve it in a shell on the exam host, and type `exit`. In this example, the policy in `policy.yaml` forgets to say who may connect:
+The first start downloads the images and creates a cluster, which takes a few minutes. After that a question is ready within half a minute. You read it, solve it in a shell on the exam host, and type `exit`. In this example, the policy in `policy.yaml` forgets to say who may connect:
 
 ```
 Only the frontend may reach the API  (6 points, about 8 minutes)

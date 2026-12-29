@@ -107,6 +107,13 @@ def test_progress_counts_and_names_the_weakest_skills(results, capsys):
     assert "pouring" not in weakest
 
 
+def test_what_was_solved_with_help_is_not_a_strong_skill(results, capsys):
+    save("boil-water", 4, help=True)
+    assert cli.main(["progress"]) == 0
+    out = capsys.readouterr().out
+    assert "heating  0%  ./dryrun try boil-water" in out and "100%" not in out
+
+
 def test_progress_prints_a_command_that_works(results, exams, capsys):
     meta = exams / "demo/kettle/pour-water/meta.yaml"
     meta.write_text(meta.read_text().replace("[pouring]", "[heating]"))
