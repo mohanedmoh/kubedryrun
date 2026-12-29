@@ -1,0 +1,57 @@
+apiVersion: v1
+kind: Pod
+metadata:
+  name: api
+  labels:
+    app: api
+spec:
+  containers:
+  - name: web
+    image: busybox:1.37
+    command: [sh, -c]
+    args:
+    - |
+      mkdir /www && echo "all paintings" > /www/index.html
+      httpd -p 8080 -h /www
+      exec httpd -f -p 80 -h /www
+    readinessProbe:
+      httpGet:
+        port: 80
+      periodSeconds: 1
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: api
+spec:
+  selector:
+    app: api
+  ports:
+  - name: http
+    port: 80
+  - name: admin
+    port: 8080
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: frontend
+  labels:
+    app: frontend
+spec:
+  containers:
+  - name: shell
+    image: busybox:1.37
+    command: [sleep, infinity]
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: other
+  labels:
+    app: other
+spec:
+  containers:
+  - name: shell
+    image: busybox:1.37
+    command: [sleep, infinity]
