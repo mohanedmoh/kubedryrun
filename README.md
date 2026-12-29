@@ -90,7 +90,7 @@ A question is a folder with a few small files. `./dryrun new` creates one that a
 
 ## Your machine
 
-One cluster needs about 1 GB of memory and 3 GB of disk space. It was tested on Linux only. macOS and Windows with WSL2 should work, because everything runs in Docker, but nobody has confirmed it yet. If you try it there, please tell us in an issue.
+Practising needs one cluster, with about 1 GB of memory and 3 GB of disk space. An exam needs two. It was tested on Linux only. macOS and Windows with WSL2 should work, because everything runs in Docker, but nobody has confirmed it yet. If you try it there, please tell us in an issue.
 
 kubedryrun leaves your `~/.kube/config`, your other clusters and your other containers alone. It does need control over Docker, and the clusters are privileged containers. [SECURITY.md](SECURITY.md) explains what that means.
 

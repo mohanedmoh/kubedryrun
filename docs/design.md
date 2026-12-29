@@ -159,6 +159,8 @@ Tried before any of the engine was written, on a Linux machine with 8 CPUs and 1
 | Disk | 1.3 GB once for the node image, plus 1.6 GB per cluster |
 | Cluster stopped and started again | Answers after 15 seconds, with all work intact |
 | Both clusters of an exam stopped and started again | Everything is ready after about a minute |
+| Exam with ten tasks | Ready after 150 seconds with new clusters, 30 seconds with existing ones. Graded in 10 to 30 seconds |
+| Memory during that exam | 1 GB per cluster, 70 MB for the page and the terminal |
 | Idle cluster | No change to its 307 objects in five minutes |
 | Reset of 24 objects of 21 kinds | 15 to 20 seconds |
 | inotify instances | About 50 per cluster, plus 2 per Pod |
