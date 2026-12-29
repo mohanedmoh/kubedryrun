@@ -6,6 +6,7 @@ import secrets
 import threading
 import traceback
 from collections.abc import Callable
+from contextlib import suppress
 from fractions import Fraction
 from pathlib import Path
 from urllib.error import HTTPError, URLError
@@ -13,13 +14,14 @@ from urllib.parse import urlsplit
 from urllib.request import Request as Press, urlopen
 
 import uvicorn
-from fastapi import FastAPI, Request, WebSocket
+from fastapi import FastAPI, Request, WebSocket, WebSocketDisconnect
 from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse, Response
 from fastapi.staticfiles import StaticFiles
 from jinja2 import Environment, FileSystemLoader, StrictUndefined
 from markdown_it import MarkdownIt
 from starlette.requests import HTTPConnection
 from websockets.asyncio.client import connect
+from websockets.exceptions import ConnectionClosed
 
 from . import Problem, say
 from .grade import Grade
@@ -227,19 +229,21 @@ def create_app(page: Page) -> FastAPI:
             await browser.accept("tty")
 
             async def typed():
-                while (message := await browser.receive())["type"] != "websocket.disconnect":
-                    await ttyd.send(message.get("bytes") or message.get("text") or b"")
+                with suppress(ConnectionClosed):
+                    while (message := await browser.receive())["type"] != "websocket.disconnect":
+                        await ttyd.send(message.get("bytes") or message.get("text") or b"")
 
             async def printed():
-                async for data in ttyd:
-                    await (browser.send_bytes(data) if isinstance(data, bytes) else browser.send_text(data))
+                with suppress(ConnectionClosed, WebSocketDisconnect):
+                    async for data in ttyd:
+                        await (browser.send_bytes(data) if isinstance(data, bytes) else browser.send_text(data))
 
-            both = [asyncio.create_task(typed()), asyncio.create_task(printed())]
-            done, waiting = await asyncio.wait(both, return_when=asyncio.FIRST_COMPLETED)
+            typing, printing = asyncio.create_task(typed()), asyncio.create_task(printed())
+            _, waiting = await asyncio.wait([typing, printing], return_when=asyncio.FIRST_COMPLETED)
             for one in waiting:
                 one.cancel()
-            await asyncio.gather(*both, return_exceptions=True)
-            if both[1] in done:  # the shell has ended. The browser then offers a new one
+            await asyncio.wait([typing, printing])
+            if typing in waiting:  # the shell has ended, and the browser is still there. It then offers a new one
                 await browser.close()
 
     # --- during the exam ---

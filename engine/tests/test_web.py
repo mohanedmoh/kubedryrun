@@ -226,6 +226,17 @@ def test_the_report_explains_every_lost_point(client, page, monkeypatch):
         assert task.scenario.solutions[0].read_text().strip().split("\n")[0][:20] in text
 
 
+def test_the_report_opens_what_the_learner_worked_on(client, page, monkeypatch):
+    monkeypatch.setattr(
+        session_module, "footprints", lambda host, found: {s.name: "changed" if host.name == "tea01" else "as it was" for s in found}
+    )
+    monkeypatch.setattr(session_module, "grade", lambda *a: Grade([Result(False, 4, "all", "why")], 4))
+    client.post("/end")
+    page.work()
+    tasks = re.findall(r"<details (.*?)>\s*<summary>\s*<span class=\"number\">(\d)", client.get("/").text)
+    assert tasks == [("open", "1"), ("", "2")]
+
+
 def test_after_the_time_the_page_grades_by_itself(client, page, clock, monkeypatch):
     clock.now += 31 * 60
     page.work()

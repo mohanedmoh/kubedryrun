@@ -105,7 +105,10 @@ def second(page: Page) -> None:
     picture(page, "report-dark")
     page.emulate_media(color_scheme="light")
 
-    page.locator("main > details").nth(1).get_by_role("button", name="Try again").click()
+    untouched = page.locator("main > details").nth(1)
+    expect(untouched.get_by_role("button", name="Try again")).to_be_hidden()
+    untouched.locator("summary").first.click()
+    untouched.get_by_role("button", name="Try again").click()
     page.get_by_role("button", name="Check").wait_for(timeout=120_000)
     solve(page)
     page.get_by_role("button", name="Check").click()

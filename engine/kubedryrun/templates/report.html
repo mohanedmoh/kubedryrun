@@ -26,7 +26,7 @@
 
   <h2>Your tasks</h2>
   {% for task in tasks %}
-  <details {% if task.grade and not task.grade.full %}open{% endif %}>
+  <details {% if task.grade.problem or (task.attempted and not task.grade.full) %}open{% endif %}>
     <summary>
       <span class="number">{{ task.number }}</span>
       <span class="name">{{ task.scenario.title }}</span>
