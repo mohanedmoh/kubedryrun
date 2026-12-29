@@ -1,0 +1,5 @@
+title: Pour the water
+skills: [pouring]
+namespace: pouring
+minutes: 4
+docs: [https://kubernetes.io/docs/concepts/configuration/secret/]

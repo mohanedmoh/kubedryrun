@@ -1,0 +1,133 @@
+"""A scenario is a folder: exams/<exam>/<domain>/<name>/."""
+
+import difflib
+import re
+from collections.abc import Callable
+from dataclasses import dataclass
+from functools import cached_property
+from pathlib import Path, PurePosixPath
+
+from . import Problem, bash, exams
+from .data import read_yaml
+from .exams import Exam, load_exam
+
+
+@dataclass(frozen=True)
+class Check:
+    points: int
+    title: str
+    line: int
+
+
+@dataclass(frozen=True)
+class Scenario:
+    name: str
+    exam: str
+    domain: str
+    path: Path
+    title: str
+    skills: list[str]
+    namespace: str
+    minutes: int
+    docs: list[str]
+    starts_broken: bool = False
+
+    @cached_property
+    def solutions(self) -> list[Path]:
+        return [self.path / "solution.sh", *sorted(self.path.glob("solution-*.sh"))]
+
+    @cached_property
+    def wrong(self) -> list[Path]:
+        return sorted(self.path.glob("wrong-*.sh"))
+
+    @cached_property
+    def question(self) -> str:
+        return (self.path / "question.md").read_text()
+
+    @cached_property
+    def checks(self) -> list[Check]:
+        path = self.path / "check.sh"
+        try:
+            return read_checks(path.read_text())
+        except Problem as problem:
+            raise Problem(problem.text, path, problem.line) from None
+
+    @property
+    def points(self) -> int:
+        return sum(check.points for check in self.checks)
+
+
+def read_scenario(path: Path, exam: Exam) -> Scenario:
+    for name in ("meta.yaml", "question.md", "solution.sh", "check.sh"):
+        if not (path / name).is_file():
+            raise Problem(f"{name} is missing", path)
+    meta = read_yaml(
+        path / "meta.yaml",
+        {"title": str, "skills": list, "namespace": str, "minutes": int, "docs": list},
+        {"starts_broken": bool},
+    )
+    namespace = meta["namespace"]
+    if not re.fullmatch(r"[a-z0-9]([-a-z0-9]{0,61}[a-z0-9])?", namespace):
+        raise meta.problem("namespace", f"'{namespace}' is not a valid namespace. Use small letters, digits and dashes")
+    if namespace == "default" or namespace.startswith("kube-"):
+        raise meta.problem("namespace", f"'{namespace}' belongs to the cluster. Use one of your own")
+    for skill in meta["skills"]:
+        if not exam.domain_of(skill):
+            known = ", ".join(exam.domains[path.parent.name].skills)
+            raise meta.problem("skills", f"'{skill}' is not a skill of this exam. This domain has: {known}")
+    return Scenario(name=path.name, exam=exam.key, domain=path.parent.name, path=path, **meta)
+
+
+def load_scenarios(exam: Exam, report: Callable[[Problem], None] | None = None) -> list[Scenario]:
+    """All scenarios of an exam. What is wrong with one is raised, or given to `report` instead."""
+    found = []
+    for domain in sorted(p for p in exam.path.iterdir() if p.is_dir()):
+        try:
+            if domain.name not in exam.domains:
+                raise Problem(f"not a domain of this exam. Its domains are: {', '.join(exam.domains)}", domain)
+            for path in sorted(p for p in domain.iterdir() if p.is_dir()):
+                try:
+                    found.append(read_scenario(path, exam))
+                except Problem as problem:
+                    if not report:
+                        raise
+                    report(problem)
+        except Problem as problem:
+            if not report:
+                raise
+            report(problem)
+    return found
+
+
+def find(name: str, folder: Path | None = None) -> Scenario:
+    """Finds a scenario by its name, or by a path that ends with it."""
+    folder = folder or exams.EXAMS
+    paths = {p.name: p for p in folder.glob("*/*/*") if p.is_dir()}
+    wanted = PurePosixPath(name).name
+    if wanted not in paths:
+        close = difflib.get_close_matches(wanted, paths, 1)
+        hint = f"Did you mean '{close[0]}'?" if close else "Run ./dryrun list to see them all."
+        raise Problem(f"There is no scenario '{wanted}'. {hint}")
+    path = paths[wanted]
+    return read_scenario(path, load_exam(path.parent.parent.name, folder))
+
+
+def read_checks(text: str) -> list[Check]:
+    """The checks of a check.sh. They must be countable without running the script."""
+    found = []
+    for node, name, arguments in bash.commands(bash.parse(text)):
+        if name != "check":
+            continue
+        line = bash.line(node)
+        if node.parent.type != "program" or (node.next_sibling and node.next_sibling.type == "&"):
+            raise Problem(
+                "A check must stand on its own: not in an if, a loop or a function, "
+                "not next to ||, && or |, and without > or &",
+                line=line,
+            )
+        points = bash.literal(arguments[0]) if arguments else None
+        if len(arguments) < 3 or not re.fullmatch(r"[1-9][0-9]?", points or ""):
+            raise Problem('A check needs points, a title and a command: check 2 "The Pod runs" ready pod/web', line=line)
+        title = bash.literal(arguments[1])
+        found.append(Check(int(points), title if title is not None else arguments[1].text.decode(), line))
+    return found

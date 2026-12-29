@@ -1,0 +1,15 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: teatable
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: pot
+  namespace: teatable
+spec:
+  containers:
+  - name: pot
+    image: busybox:1.37
+    command: [sleep, "3600"]

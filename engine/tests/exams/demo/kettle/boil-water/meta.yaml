@@ -1,0 +1,5 @@
+title: Boil the water
+skills: [heating]
+namespace: kettle
+minutes: 3
+docs: [https://kubernetes.io/docs/concepts/configuration/configmap/]

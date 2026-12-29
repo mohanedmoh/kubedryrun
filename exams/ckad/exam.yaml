@@ -1,0 +1,62 @@
+# Domains, weights and skills follow the official curriculum: https://github.com/cncf/curriculum
+title: Certified Kubernetes Application Developer
+node_image: kindest/node:v1.37.0@sha256:a1ed56cfb0e7b93589bdf97c8cd566405a265939e3620fc4f5de89adff580ae5
+minutes: 120
+tasks: 16
+pass_mark: 66
+cluster: single-node
+hosts: [ckad01, ckad02]
+docs:
+- https://kubernetes.io/docs/
+- https://kubernetes.io/blog/
+- https://helm.sh/docs/
+
+domains:
+  design-build:
+    title: Application Design and Build
+    weight: 20
+    skills:
+      images: Define, build and modify container images
+      workloads: Choose and use the right workload resource (Deployment, DaemonSet, CronJob, etc.)
+      multi-container: Understand multi-container Pod design patterns (e.g. sidecar, init and others)
+      volumes: Utilize persistent and ephemeral volumes
+
+  deployment:
+    title: Application Deployment
+    weight: 20
+    skills:
+      strategies: Use Kubernetes primitives to implement common deployment strategies (e.g. blue/green or canary)
+      rollouts: Understand Deployments and how to perform rolling updates
+      helm: Use the Helm package manager to deploy existing packages
+      kustomize: Kustomize
+
+  observability-maintenance:
+    title: Application Observability and Maintenance
+    weight: 15
+    skills:
+      api-deprecations: Understand API deprecations
+      probes: Implement probes and health checks
+      cli-monitoring: Use built-in CLI tools to monitor Kubernetes applications
+      logs: Utilize container logs
+      debugging: Debugging in Kubernetes
+
+  environment-config-security:
+    title: Application Environment, Configuration and Security
+    weight: 25
+    skills:
+      custom-resources: Discover and use resources that extend Kubernetes (CRD, Operators)
+      access-control: Understand authentication, authorization and admission control
+      quotas: Understand requests, limits, quotas
+      config-maps: Understand ConfigMaps
+      resource-requirements: Define resource requirements
+      secrets: Create & consume Secrets
+      service-accounts: Understand ServiceAccounts
+      security-contexts: Understand Application Security (SecurityContexts, Capabilities, etc.)
+
+  services-networking:
+    title: Services and Networking
+    weight: 20
+    skills:
+      network-policies: Demonstrate basic understanding of NetworkPolicies
+      services: Provide and troubleshoot access to applications via services
+      ingress: Use Ingress rules to expose applications

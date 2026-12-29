@@ -1,0 +1,5 @@
+title: Serve the tea
+skills: [serving]
+namespace: teatable
+minutes: 5
+docs: [https://kubernetes.io/docs/concepts/workloads/pods/]

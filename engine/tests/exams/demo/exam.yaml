@@ -1,0 +1,21 @@
+# A made-up exam for the engine's own tests. Nothing in it may match a real one.
+title: Certified Tea Maker
+node_image: kindest/node:v1.37.0@sha256:a1ed56cfb0e7b93589bdf97c8cd566405a265939e3620fc4f5de89adff580ae5
+minutes: 30
+tasks: 2
+pass_mark: 50
+cluster: single-node
+hosts: [tea01, tea02]
+docs: [https://kubernetes.io/docs/]
+domains:
+  kettle:
+    title: Boiling Water
+    weight: 60
+    skills:
+      heating: Bring water to the right temperature
+      pouring: Pour water without spilling
+  cups:
+    title: Serving
+    weight: 40
+    skills:
+      serving: Serve tea in a cup
