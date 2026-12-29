@@ -1,0 +1,21 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: notes
+spec:
+  selector:
+    matchLabels:
+      app: notes
+  template:
+    metadata:
+      labels:
+        app: notes
+    spec:
+      terminationGracePeriodSeconds: 1
+      containers:
+      - name: notes
+        image: busybox:1.37
+        command:
+        - sh
+        - -c
+        - mkdir -p /data && echo "started by $HOSTNAME" >> /data/notes.txt && exec sleep infinity
