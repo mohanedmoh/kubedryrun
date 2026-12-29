@@ -70,6 +70,13 @@ def test_an_object_outside_the_namespace_needs_the_right_name(steps):
     assert found[1] == (False, "solution.sh", "ClusterRole reader is outside the namespace, so its name must start with 'kettle'")
 
 
+def test_a_wrong_answer_may_use_the_wrong_namespace(steps):
+    """That is what learners do, and a reset removes it before the next answer."""
+    found = steps(BOIL, wrong_default="kubectl create cm water --from-literal=temperature=100\n")
+    assert (True, "wrong-default.sh", "0 of 4 points") in found
+    assert found[-1] == (True, "cluster is clean again", "")
+
+
 def test_a_change_to_the_cluster_itself_is_rejected(host, steps):
     try:
         found = steps(BOIL, solution="kubectl -n kettle create cm water --from-literal=temperature=100\nkubectl label node --all kettle=hot\n")
