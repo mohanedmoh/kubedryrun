@@ -26,6 +26,27 @@ def command(*usage: tuple[str, str]):
     return add
 
 
+def count(number: int, thing: str) -> str:
+    return f"{number} {thing}" if number == 1 else f"{number} {thing}s"
+
+
+@command(("lint [name...]", "quick checks of scenarios, needs no cluster"))
+def lint(args):
+    from .exams import all_exams, load_exam
+    from .lint import lint
+    from .scenarios import find, load_scenarios
+
+    names = [find(name).name for name in args]
+    found = lint(names)
+    for finding in found:
+        print(finding)
+    total = len(names) or sum(len(load_scenarios(load_exam(key), lambda _: None)) for key in all_exams())
+    levels = [finding.level for finding in found]
+    summary = [count(levels.count(level), level) for level in ("error", "warning") if level in levels]
+    print(", ".join([count(total, "scenario"), *(summary or ["no problems"])]))
+    return 1 if "error" in levels else 0
+
+
 @command(("unit [--cluster]", "the engine's own tests; with --cluster also those that need one"))
 def unit(args):
     import pytest

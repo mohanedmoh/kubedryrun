@@ -1,0 +1,7 @@
+# Images that scenarios may use. Short on purpose: every cluster has to download them.
+# Always with a version, and only images that exist for amd64 and arm64.
+busybox:1.37
+httpd:2.4-alpine
+nginx:1.28-alpine
+nginx:1.29-alpine
+redis:8-alpine
