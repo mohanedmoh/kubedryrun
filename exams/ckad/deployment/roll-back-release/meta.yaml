@@ -1,0 +1,6 @@
+title: Go back to the last working release
+skills: [rollouts]
+namespace: cinema
+minutes: 5
+starts_broken: true
+docs: [https://kubernetes.io/docs/concepts/workloads/controllers/deployment/]
