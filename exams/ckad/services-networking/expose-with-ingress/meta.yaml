@@ -1,0 +1,7 @@
+title: Open an application to the outside
+skills: [ingress, services]
+namespace: museum
+minutes: 7
+docs:
+- https://kubernetes.io/docs/concepts/services-networking/service/
+- https://kubernetes.io/docs/concepts/services-networking/ingress/
