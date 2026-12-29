@@ -1,10 +1,15 @@
 """Grades a scenario on a host."""
 
 import base64
+import re
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 
-from . import Problem
-from .scenarios import Check
+from . import ROOT, Problem
+from .hosts import Host
+from .scenarios import Check, Scenario
+
+LIMIT = 10  # seconds that one attempt of a check may take
 
 
 @dataclass(frozen=True)
@@ -13,6 +18,55 @@ class Result:
     points: int
     title: str
     reason: str  # why it failed
+
+
+@dataclass(frozen=True)
+class Grade:
+    results: list[Result]
+    total: int
+    problem: str = ""  # why there is no score. That is never the same as 0 points
+
+    @property
+    def points(self) -> int:
+        return sum(result.points for result in self.results if result.passed)
+
+    @property
+    def full(self) -> bool:
+        return not self.problem and self.points == self.total
+
+
+def grade(host: Host, scenario: Scenario, wait: int = 10) -> Grade:
+    """Runs the checks. They may wait `wait` seconds together until they are true; with 0 each is tried once."""
+    text = (ROOT / "engine/checks.sh").read_text() + "\n" + (scenario.path / "check.sh").read_text()
+    if not answers(host):
+        return Grade([], scenario.points, f"{host.name} does not answer")
+    done = host.run(
+        text,
+        namespace=scenario.namespace,
+        timeout=time_limit(scenario, wait),
+        env={"WAIT": str(wait), "LIMIT": str(LIMIT)},
+    )
+    if not answers(host):
+        return Grade([], scenario.points, f"{host.name} does not answer")
+    try:
+        return Grade(read_results(done.out, scenario.checks), scenario.points)
+    except Problem as problem:
+        return Grade([], scenario.points, problem.text)
+
+
+def grade_all(host: Host, scenarios: list[Scenario], wait: int = 10) -> list[tuple[Scenario, Grade]]:
+    """Grades several tasks at the same time."""
+    with ThreadPoolExecutor(8) as pool:
+        return list(zip(scenarios, pool.map(lambda scenario: grade(host, scenario, wait), scenarios)))
+
+
+def answers(host: Host) -> bool:
+    return host.run("kubectl get --raw=/readyz", timeout=10).code == 0
+
+
+def time_limit(scenario: Scenario, wait: int) -> int:
+    longer = re.findall(r"\bWITHIN=(\d+)", (scenario.path / "check.sh").read_text())
+    return wait + sum(map(int, longer)) + len(scenario.checks) * (LIMIT + 2) + 10
 
 
 def read_results(output: str, checks: list[Check]) -> list[Result]:

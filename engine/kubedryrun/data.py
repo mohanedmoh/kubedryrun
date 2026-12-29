@@ -21,6 +21,11 @@ class Values(dict):
         return Problem(text, self.path, self.lines.get(key))
 
 
+def read_lines(path: Path) -> list[str]:
+    """The lines of a simple list, without empty ones and comments."""
+    return [line.strip() for line in path.read_text().splitlines() if line.strip() and not line.startswith("#")]
+
+
 def read_yaml(path: Path, needed: dict[str, type], optional: dict[str, type] | None = None) -> Values:
     text = path.read_text()
     try:

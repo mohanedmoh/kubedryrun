@@ -1,9 +1,10 @@
+# shellcheck shell=bash
 # Helpers for check.sh. How to use them: docs/adding-a-scenario.md
 #
 # Every check prints one line:  @@check <tab> passed|failed <tab> points <tab> title <tab> reason
 # Title and reason are base64, so any character survives.
 #
-# WAIT    seconds that all checks of a script may wait together until they are true
+# WAIT    seconds that all checks of a script may wait together until they are true; 0 tries each one once
 # WITHIN  the same for one check:  WITHIN=60 check 2 "The job ran" ...
 # LIMIT   seconds that one attempt may take
 
@@ -17,7 +18,7 @@ _encode() { printf %s "$1" | base64 -w0; }
 check() {
   local points=$1 title=$2 output status reason end=$_deadline
   shift 2
-  [[ -z ${WITHIN:-} ]] || end=$((SECONDS + WITHIN))
+  [[ -z ${WITHIN:-} || ${WAIT:-10} == 0 ]] || end=$((SECONDS + WITHIN))
   while :; do
     # shellcheck disable=SC2016 # the new Bash expands it
     output=$(timeout -k 1 "${LIMIT:-10}" bash -Eeuo pipefail -c \

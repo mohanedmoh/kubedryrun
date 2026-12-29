@@ -1,0 +1,324 @@
+"""Clusters, and running scripts on them. This is the only file that knows kind and Docker."""
+
+import ctypes
+import hashlib
+import inspect
+import io
+import os
+import subprocess
+import tarfile
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+from typing import NamedTuple
+
+from . import ROOT, Problem, say, snapshot
+from .data import read_lines
+from .exams import Exam
+from .store import save
+
+PREFIX = "kubedryrun-"
+ENGINE = "kubedryrun-engine"
+NETWORK = "kubedryrun"
+NOTES = "/etc/kubedryrun"  # what the engine remembers about a host is kept on the host
+ADMIN = "/etc/kubernetes/admin.conf"
+ROOM = 64  # inotify instances for one cluster with a few Pods
+
+MORE_INOTIFY = (
+    "Raise the limit until the next restart of this machine with:\n"
+    "  docker run --rm --privileged busybox:1.37 sysctl -w fs.inotify.max_user_instances=512"
+)
+
+# Gives the candidate a fresh home folder. The folder itself stays, because a shell may be in it.
+NEW_HOME = """
+find /home/candidate -mindepth 1 -delete
+cp -rT /etc/skel /home/candidate
+chown -R candidate: /home/candidate
+"""
+
+PREPARE = f"""
+set -eu
+mkdir -p {NOTES} /opt/course
+echo "$HOST" > {NOTES}/name
+for home in /root /etc/skel; do install -D -m 600 {ADMIN} $home/.kube/config; done
+{NEW_HOME}
+# The cluster deletes this token by itself after a day, which would look like somebody's change.
+kubectl -n kube-system delete secret bootstrap-token-abcdef --ignore-not-found
+"""
+
+# Prints "yes" if a NetworkPolicy really blocks. On some kernels it silently does nothing.
+PROBE = """
+set -e
+kubectl create namespace kubedryrun-probe
+trap 'kubectl delete pod --all --grace-period=1 --wait=false; kubectl delete namespace kubedryrun-probe' EXIT
+kubectl run server --image=busybox:1.37 -- httpd -f -p 80 -h /etc
+kubectl run client --image=busybox:1.37 -- sleep 3600
+kubectl wait pod --all --for=condition=Ready --timeout=120s
+ip=$(kubectl get pod server -o jsonpath='{.status.podIP}')
+reaches() { kubectl exec client -- wget -qO- -T1 "http://$ip/passwd"; }
+until reaches; do sleep 0.3; done
+kubectl apply -f - <<'END'
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: {name: deny}
+spec: {podSelector: {}, policyTypes: [Ingress]}
+END
+for i in $(seq 10); do reaches || { echo POLICIES=yes; exit; }; sleep 0.5; done
+echo POLICIES=no
+"""
+
+
+class Done(NamedTuple):
+    code: int
+    out: str
+    err: str
+
+    @property
+    def reason(self) -> str:
+        """The last things it said, to explain a failure."""
+        return "\n".join((self.err.strip() or self.out.strip()).splitlines()[-5:]) or f"exit code {self.code}"
+
+
+class Host:
+    """A cluster. Its node is also the machine that learners log in to."""
+
+    def __init__(self, name: str):
+        self.name = name
+        self.cluster = PREFIX + name
+        self.container = f"{self.cluster}-control-plane"
+
+    def __repr__(self):
+        return f"Host({self.name!r})"
+
+    def run(self, script: str, user="root", namespace: str | None = None, timeout=60, stdin="", env=None) -> Done:
+        """Runs a Bash script on the host, as root or in a login shell of the candidate."""
+        env = dict(env or {})
+        if user == "root":
+            where, shell = "/", ["bash", "-c"]
+        else:
+            env |= {"HOME": f"/home/{user}", "USER": user, "LOGNAME": user}
+            # kind sets KUBECONFIG for the whole container, but someone who logs in does not have it
+            where, shell = f"/home/{user}", ["env", "-u", "KUBECONFIG", "bash", "-lc"]
+        if namespace:
+            # kubectl merges both files, so the namespace is preset and nothing else changes
+            script = (
+                f"printf 'apiVersion: v1\\nkind: Config\\ncurrent-context: task\\ncontexts:\\n- name: task\\n"
+                f"  context: {{cluster: {self.cluster}, user: kubernetes-admin, namespace: {namespace}}}\\n'"
+                f" > /run/{namespace}.conf\nexport KUBECONFIG=/run/{namespace}.conf:{ADMIN}\n{script}"
+            )
+        settings = [part for key, value in env.items() for part in ("-e", f"{key}={value}")]
+        command = ["docker", "exec", "-i", "-u", user, "-w", where, *settings, self.container]
+        command += ["timeout", "-k", "5", str(timeout), *shell, script]
+        try:
+            done = subprocess.run(command, input=stdin.encode(), capture_output=True, timeout=timeout + 30)
+        except subprocess.TimeoutExpired:
+            return Done(124, "", f"{self.name} does not answer")
+        return Done(done.returncode, done.stdout.decode(errors="replace"), done.stderr.decode(errors="replace"))
+
+    def shell(self) -> None:
+        """A shell for the learner, in the terminal in which the engine runs."""
+        env = {"HOME": "/home/candidate", "USER": "candidate", "TERM": os.environ.get("TERM", "xterm")}
+        settings = [part for key, value in env.items() for part in ("-e", f"{key}={value}")]
+        command = ["docker", "exec", "-it", "-u", "candidate", "-w", "/home/candidate", *settings, self.container]
+        subprocess.run([*command, "env", "-u", "KUBECONFIG", "bash", "-l"])
+
+    def do(self, script: str, **options) -> str:
+        """Like run, but a failure is a problem."""
+        done = self.run(script, **options)
+        if done.code:
+            raise Problem(f"{self.name}: {done.reason}")
+        return done.out
+
+    def send(self, folder: Path, to: str) -> None:
+        """Copies a folder. "docker cp" cannot reach all places on a kind node, a tar stream can."""
+        buffer = io.BytesIO()
+        with tarfile.open(fileobj=buffer, mode="w") as tar:
+            for path in [folder, *sorted(folder.rglob("*"))]:
+                info = tar.gettarinfo(path, path.relative_to(folder).as_posix())
+                info.uname = info.gname = "candidate"
+                info.mode = 0o755 if info.mode & 0o100 else 0o644
+                if info.isreg():
+                    with path.open("rb") as file:
+                        tar.addfile(info, file)
+                else:
+                    tar.addfile(info)
+        command = ["docker", "exec", "-i", self.container, "sh", "-c", 'mkdir -p "$1" && tar -x -C "$1"', "sh", to]
+        done = subprocess.run(command, input=buffer.getvalue(), capture_output=True)
+        if done.returncode:
+            raise Problem(f"{self.name}: {done.stderr.decode().strip()}")
+
+    def note(self, name: str) -> str | None:
+        done = self.run(f"cat {NOTES}/{name}")
+        return None if done.code else done.out.strip()
+
+    def state(self) -> str | None:
+        return docker("inspect", "-f", "{{.State.Status}}", self.container, check=False) or None
+
+    def answers(self, within=120) -> bool:
+        """Waits until the cluster and everything that belongs to it is ready. What learners made does not count."""
+        script = f"""
+            try() {{ until "$@" >/dev/null 2>&1; do revive; sleep 0.5; done; }}
+            # After a start the add-ons run before the network does, and crash. Kubernetes waits longer before
+            # each new try, but a new Pod starts at once.
+            revive() {{
+              kubectl get pod -A -o json 2>/dev/null | jq -r '.items[]
+                | select(any(.status.containerStatuses[]?.state; .terminated or .waiting.reason == "CrashLoopBackOff"))
+                | .metadata | .namespace + " " + .name' | while read -r space name; do
+                ! grep -q "^$space " {NOTES}/deployments || kubectl -n "$space" delete pod "$name" --wait=false
+              done
+            }}
+            try kubectl get --raw=/readyz
+            # Right after a start the cluster still reports its old state, so ask metrics-server itself.
+            # Without it Kubernetes cannot even delete a namespace.
+            for api in $(kubectl get apiservice -o json |
+                jq -r '.items[].spec | select(.service) | "/apis/\\(.group)/\\(.version)"'); do
+              try kubectl get --raw="$api"
+            done
+            kubectl wait node --all --for=condition=Ready --timeout={within}s &&
+            while read -r space name; do
+              try kubectl -n "$space" wait deployment "$name" --for=condition=Available --timeout=1s
+            done < {NOTES}/deployments"""
+        return self.run(script, timeout=within).code == 0
+
+
+def docker(*arguments: str, check=True) -> str:
+    done = subprocess.run(["docker", *arguments], capture_output=True, text=True)
+    if done.returncode and check:
+        raise Problem(f"docker {arguments[0]} failed: {done.stderr.strip()}")
+    return "" if done.returncode else done.stdout.strip()
+
+
+# --- what a cluster is made of ----------------------------------------------
+
+
+def versions() -> dict[str, str]:
+    return dict(line.split("=", 1) for line in read_lines(ROOT / "versions.env"))
+
+
+def node_tools() -> dict[str, str]:
+    return {key: value for key, value in versions().items() if key.startswith(("HELM", "YQ"))}
+
+
+def checksum(*parts: object) -> str:
+    """Of texts, and of folders with all their files."""
+    total = hashlib.sha256()
+    for part in parts:
+        if isinstance(part, Path):
+            files = sorted(p for p in part.rglob("*") if p.is_file())
+            part = [(p.relative_to(part).as_posix(), p.read_bytes()) for p in files]
+        total.update(repr(part).encode())
+    return total.hexdigest()[:12]
+
+
+def node_image(exam: Exam) -> str:
+    folder = ROOT / "images/node"
+    settings = {"NODE_IMAGE": exam.node_image, **node_tools()}
+    image = f"kubedryrun-node:{checksum(folder, settings)}"
+    if not docker("image", "inspect", "-f", "{{.Id}}", image, check=False):
+        say("Building the image for the cluster. This is only needed once per version.")
+        arguments = [f"--build-arg={key}={value}" for key, value in settings.items()]
+        docker("build", "-q", "-t", image, *arguments, str(folder))
+    return image
+
+
+def stamp(exam: Exam) -> str:
+    """Changes with everything that goes into a cluster, so an old one is noticed."""
+    folders = ROOT / "images/node", ROOT / "clusters" / exam.cluster
+    code = PREPARE, PROBE, inspect.getsource(rebuild), inspect.getsource(snapshot)
+    return checksum(*folders, exam.node_image, node_tools(), *code)
+
+
+# --- creating and removing clusters -----------------------------------------
+
+
+def ensure(exam: Exam, name: str) -> Host:
+    """The cluster with this name. It is reused if it still fits, otherwise a new one is made."""
+    host = Host(name)
+    state = host.state()
+    if state and state != "running":
+        say(f"Starting the cluster {name} again.")
+        docker("start", host.container)
+    if state and host.note("stamp") == stamp(exam) and host.answers():
+        return host
+    return rebuild(exam, host)
+
+
+def rebuild(exam: Exam, host: Host) -> Host:
+    layout = ROOT / "clusters" / exam.cluster
+    if not (layout / "kind.yaml").is_file():
+        raise Problem(f"There is no cluster layout '{exam.cluster}' in clusters/", exam.path / "exam.yaml")
+    image = node_image(exam)
+    remove(host.container)
+    check_room(ROOM)
+    say(f"Creating the cluster {host.name}. This takes about two minutes.")
+    command = ["kind", "create", "cluster", "--name", host.cluster, "--image", image, "--config", "-"]
+    command += ["--kubeconfig", "/tmp/kubeconfig", "--wait", "180s"]
+    env = {**os.environ, "KIND_EXPERIMENTAL_DOCKER_NETWORK": NETWORK}
+    config = (layout / "kind.yaml").read_text()
+    done = subprocess.run(command, input=config, capture_output=True, text=True, env=env)
+    if done.returncode:
+        log = save("kind.log", done.stderr)
+        raise Problem(f"The cluster did not start. {explain(done.stderr)}\nThe full log is in {log.relative_to(ROOT)}")
+
+    host.do(PREPARE, env={"HOST": host.name})
+    addons = [p.read_text() for p in sorted(layout.glob("*.yaml")) if p.name != "kind.yaml"]
+    host.do("kubectl apply -f -", stdin="\n---\n".join(addons))
+    columns = "custom-columns=:.metadata.namespace,:.metadata.name"
+    host.do(f"kubectl get deployment -A --no-headers -o {columns} > {NOTES}/deployments")
+    with ThreadPoolExecutor() as pool:
+        probe = pool.submit(host.do, PROBE, namespace="kubedryrun-probe", timeout=180)
+        if not host.answers(within=180):
+            raise Problem(f"The cluster {host.name} started, but its add-ons did not get ready.")
+        policies = "yes" if "POLICIES=yes" in probe.result() else "no"
+    host.do(f"echo {policies} > {NOTES}/policies")
+    snapshot.save_baseline(host)
+    host.do(f"echo {stamp(exam)} > {NOTES}/stamp")  # last, so a cluster that is only half made is never used
+    return host
+
+
+def ours() -> list[str]:
+    """All containers that belong to us, except the engine itself."""
+    names = docker("ps", "-a", "--filter", f"name=^{PREFIX}", "--format", "{{.Names}}").split()
+    return sorted(name for name in names if name != ENGINE)
+
+
+def remove(*containers: str) -> None:
+    if containers:
+        docker("rm", "-f", "-v", *containers)
+
+
+def remove_all() -> list[str]:
+    containers = ours()
+    remove(*containers)
+    docker("network", "rm", NETWORK, check=False)
+    return containers
+
+
+# --- why a cluster may not start --------------------------------------------
+
+
+def free_inotify(needed: int) -> int:
+    """How many inotify instances root can still open, up to `needed`. Clusters count as the same user."""
+    libc = ctypes.CDLL(None)
+    opened = []
+    while len(opened) < needed and (handle := libc.inotify_init1(0)) >= 0:
+        opened.append(handle)
+    for handle in opened:
+        os.close(handle)
+    return len(opened)
+
+
+def check_room(needed: int) -> None:
+    free = free_inotify(needed)
+    if free < needed:
+        raise Problem(f"This needs {needed} more inotify instances, but this machine only allows {free}. {MORE_INOTIFY}")
+
+
+def explain(output: str) -> str:
+    if "no space left on device" in output:
+        return "The disk is full. See what Docker uses with: docker system df"
+    if "too many open files" in output:
+        return f"There are too few inotify instances. {MORE_INOTIFY}"
+    reason = next((line for line in output.splitlines() if line.startswith("ERROR")), output.strip()[-500:])
+    meminfo = dict(line.split(":", 1) for line in Path("/proc/meminfo").read_text().splitlines())
+    free = int(meminfo["MemAvailable"].split()[0]) // 1024
+    return f"Only {free} MB of memory are free, and a cluster needs about 1000. {reason}" if free < 1000 else reason

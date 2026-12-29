@@ -1,0 +1,114 @@
+"""Brings a scenario to its starting state."""
+
+import json
+import time
+from datetime import UTC, datetime
+
+from . import ROOT, Problem
+from .data import read_lines
+from .hosts import Host
+from .scenarios import Scenario
+
+SETTLES = 90  # seconds that the Pods of a setup may take to get ready
+
+
+def start(host: Host, scenario: Scenario) -> None:
+    """The namespace and the folder /opt/course/<namespace> are there before the setup runs."""
+    check_policies(host, scenario)
+    pull(host, images(scenario))
+    space = scenario.namespace
+    host.do(f"""
+        set -e
+        kubectl create namespace {space}
+        install -d -o candidate -g candidate /opt/course/{space}
+        # A Pod can only be created once this account is there
+        until kubectl -n {space} get serviceaccount default 2>/dev/null; do sleep 0.1; done""")
+    if (files := scenario.path / "files").is_dir():
+        host.send(files, f"/opt/course/{space}")
+    for name in ("setup.yaml", "setup.sh"):
+        file = scenario.path / name
+        if not file.is_file():
+            continue
+        if name == "setup.yaml":
+            done = host.run("kubectl apply -f -", namespace=space, stdin=file.read_text())
+        else:
+            done = host.run("set -eo pipefail\n" + file.read_text(), namespace=space, timeout=120)
+        if done.code:
+            raise Problem(done.reason if done.code != 124 else "took longer than two minutes", file)
+    settle(host, scenario)
+
+
+def check_policies(host: Host, scenario: Scenario) -> None:
+    """On some machines a NetworkPolicy silently does nothing. That would give wrong scores."""
+    needed = any("networkpolic" in text.lower() for _, text in scenario.texts())
+    if needed and host.note("policies") == "no":
+        raise Problem(
+            f"{scenario.name}: NetworkPolicies do nothing on this machine, so this scenario cannot be graded here. "
+            "Its Linux kernel lacks something that they need."
+        )
+
+
+def images(scenario: Scenario) -> list[str]:
+    """The approved images that a scenario mentions."""
+    text = "\n".join(text for _, text in scenario.texts())
+    return [image for image in read_lines(ROOT / "images.txt") if image in text]
+
+
+def pull(host: Host, images: list[str]) -> None:
+    """Done before the setup, so a slow download cannot make a check fail."""
+    script = 'for i in "$@"; do (crictl inspecti -q "$i" >/dev/null 2>&1 || crictl pull "$i" >/dev/null) & done; '
+    script += 'for job in $(jobs -p); do wait "$job" || exit 1; done'
+    if images:
+        host.do(f"set -- {' '.join(images)}\n{script}", timeout=600)
+
+
+def settle(host: Host, scenario: Scenario) -> None:
+    """Waits until the setup has finished starting. Until then a check could fail only because of that."""
+    end = time.monotonic() + SETTLES
+    while True:
+        found = json.loads(host.do(f"kubectl -n {scenario.namespace} get deploy,sts,ds,pod -o json"))["items"]
+        waiting = next(filter(None, (waits_for(item, scenario.starts_broken) for item in found)), None)
+        if not waiting:
+            return
+        if time.monotonic() > end:
+            hint = "" if scenario.starts_broken else ". If that is on purpose, set starts_broken: true in meta.yaml"
+            raise Problem(f"{waiting}, {SETTLES} seconds after the setup{hint}", scenario.path)
+        time.sleep(0.5)
+
+
+def waits_for(item: dict, broken: bool) -> str | None:
+    """What is not finished yet about an object. If something is broken on purpose, only the start counts."""
+    status, what = item.get("status", {}), f"{item['kind']} {item['metadata']['name']}"
+    conditions = {c["type"]: c["status"] for c in status.get("conditions", [])}
+
+    if item["kind"] == "Pod":
+        containers = status.get("containerStatuses", [])
+        states = [c["state"].get("waiting", {}).get("reason") for c in containers]
+        if status.get("phase") == "Succeeded":
+            return None
+        if conditions.get("Ready") == "True":
+            # Without a probe, a container counts as ready as soon as it runs, even if it is about to crash
+            probed = all("readinessProbe" in c for c in item.get("spec", {}).get("containers", [{}]))
+            fresh = any(age(c["state"].get("running", {}).get("startedAt")) < 3 for c in containers)
+            return f"{what} has only just started" if fresh and not probed else None
+        if not broken:
+            reason = next(filter(None, states), None)
+            return f"{what} is not ready" + (f" ({reason})" if reason else "")
+        begun = states and not {"ContainerCreating", "PodInitializing"} & set(states)
+        return None if begun or conditions.get("PodScheduled") == "False" else f"{what} is still starting"
+
+    if item["kind"] == "DaemonSet":
+        wanted, there = status.get("desiredNumberScheduled"), status.get("currentNumberScheduled")
+        ready = status.get("numberReady")
+    else:
+        wanted, there = item["spec"].get("replicas", 1), status.get("replicas", 0)
+        ready = min(status.get("readyReplicas", 0), status.get("updatedReplicas", 0))
+    seen = status.get("observedGeneration") == item["metadata"]["generation"]
+    if broken:
+        begun = seen and (there == wanted or conditions.get("ReplicaFailure") == "True")
+        return None if begun else f"{what} is still starting"
+    return None if seen and there == ready == wanted else f"{what} is not ready"
+
+
+def age(moment: str | None) -> float:
+    return (datetime.now(UTC) - datetime.fromisoformat(moment)).total_seconds() if moment else float("inf")

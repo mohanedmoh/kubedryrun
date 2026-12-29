@@ -2,7 +2,7 @@ import pytest
 
 from kubedryrun import Problem
 from kubedryrun.exams import load_exam
-from kubedryrun.scenarios import find, load_scenarios, read_checks
+from kubedryrun.scenarios import affected, find, groups, load_scenarios, read_checks
 
 
 def test_scenarios_know_their_place_and_files(exams):
@@ -111,3 +111,31 @@ def test_a_check_must_stand_on_its_own(script):
 def test_a_check_needs_points_a_title_and_a_command(script):
     with pytest.raises(Problem, match="A check needs points, a title and a command"):
         read_checks(script)
+
+
+@pytest.mark.parametrize(
+    "paths, expected",
+    [
+        (["README.md", "docs/design.md", ".github/ISSUE_TEMPLATE/scenario.yml"], []),
+        (["exams/demo/kettle/boil-water/check.sh"], ["boil-water"]),
+        (["exams/demo/kettle/pour-water/files/a/b.txt", "README.md"], ["pour-water"]),
+        (["exams/demo/kettle/gone/check.sh"], []),
+        (["versions.env"], ["serve-tea", "boil-water", "pour-water"]),
+        (["images.txt"], ["serve-tea", "boil-water", "pour-water"]),
+        (["engine/checks.sh"], ["serve-tea", "boil-water", "pour-water"]),
+        (["images/node/Dockerfile"], ["serve-tea", "boil-water", "pour-water"]),
+        (["clusters/single-node/kind.yaml"], ["serve-tea", "boil-water", "pour-water"]),
+        (["exams/demo/exam.yaml"], ["serve-tea", "boil-water", "pour-water"]),
+        (["engine/tests/test_lint.py", "tests/wrapper.sh"], []),
+        ([".github/workflows/ci.yml"], ["serve-tea", "boil-water", "pour-water"]),
+        ([], []),
+    ],
+)
+def test_which_scenarios_a_change_affects(exams, paths, expected):
+    assert affected(paths, exams) == expected
+
+
+def test_scenarios_are_split_into_groups_of_about_the_same_size():
+    assert groups(list("abcdefghij"), 4) == [list("aei"), list("bfj"), list("cg"), list("dh")]
+    assert groups(["a"], 4) == [["a"]]
+    assert groups([], 4) == []

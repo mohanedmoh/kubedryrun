@@ -10,6 +10,7 @@ from pathlib import Path
 
 from . import ROOT, Problem, bash
 from . import exams as exams_module
+from .data import read_lines
 from .exams import Exam, all_exams, load_exam
 from .scenarios import Scenario, load_scenarios
 
@@ -54,17 +55,8 @@ def lint(names: list[str], folder: Path | None = None) -> list[Finding]:
     return found + shellcheck([p for s in chosen for p in sorted(s.path.glob("*.sh"))])
 
 
-def texts(scenario: Scenario) -> Iterator[tuple[Path, str]]:
-    """Every text file of a scenario."""
-    for path in sorted(p for p in scenario.path.rglob("*") if p.is_file()):
-        try:
-            yield path, path.read_text()
-        except UnicodeDecodeError:
-            pass
-
-
 def lines(scenario: Scenario) -> Iterator[tuple[Path, int, str]]:
-    for path, text in texts(scenario):
+    for path, text in scenario.texts():
         for number, line in enumerate(text.splitlines(), 1):
             yield path, number, line
 
@@ -117,14 +109,14 @@ def node_ports(line: str) -> list[str]:
 
 
 def images(scenario: Scenario, exam: Exam) -> Iterator[Finding]:
-    allowed = [line.strip() for line in (ROOT / "images.txt").read_text().splitlines() if line and line[0] != "#"]
+    allowed = read_lines(ROOT / "images.txt")
     known = "|".join(sorted({image.split(":")[0] for image in allowed}))
     used = {}
     for path, number, line in lines(scenario):
         found = re.findall(r"""(?:\bimage:\s*|--image[= ]|^FROM\s+)["']?([^\s"'#,}\]]+)""", line)
         found += re.findall(rf"\b(?<![/.-])((?:{known}):\w[\w.-]*)", line)
         used |= {(path, number, image.rstrip(".")): line for image in found}
-    for path, text in texts(scenario):
+    for path, text in scenario.texts():
         for node, name, arguments in bash.commands(bash.parse(text)) if path.suffix == ".sh" else ():
             words = [bash.literal(a) or "" for a in arguments]
             if name == "kubectl" and "set image" in " ".join(words):
@@ -139,7 +131,7 @@ def images(scenario: Scenario, exam: Exam) -> Iterator[Finding]:
 
 
 def hosts(scenario: Scenario, exam: Exam) -> Iterator[Finding]:
-    for path, text in texts(scenario):
+    for path, text in scenario.texts():
         for number, line in enumerate(text.splitlines(), 1):
             found = re.findall(r"""--rule[= ]["']?([^/"'=\s]+)/""", line)
             if "kind: Ingress" in text:
@@ -187,7 +179,7 @@ def mentioned(scenario: Scenario, exam: Exam) -> Iterator[Finding]:
     """Warns about names and values that a learner could not know."""
     path = scenario.path / "check.sh"
     text = path.read_text()
-    readable = [t for p, t in texts(scenario) if p.name.startswith(("question", "setup")) or "files" in p.parts]
+    readable = [t for p, t in scenario.texts() if p.name.startswith(("question", "setup")) or "files" in p.parts]
     known = "\n".join(readable).lower()
     for node, name, arguments in bash.commands(bash.parse(text)):
         words = [bash.literal(a) for a in arguments]

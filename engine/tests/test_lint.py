@@ -39,7 +39,7 @@ def test_good_scenarios_have_no_findings(findings):
         (f"{BOIL}/check.sh", "sleep 5\n", f"{BOIL}/check.sh:3: error: no 'sleep': checks wait by themselves"),
         (f"{BOIL}/solution.sh", "sleep 5\n", f"{BOIL}/solution.sh:2: error: no 'sleep': "),
         (f"{BOIL}/check.sh", "names=(a b)\ncheck 1 'x' echo \"${names[@]}\"\n", f"{BOIL}/check.sh:3: error: an array does not reach a check"),
-        (f"{BOIL}/setup.yaml", "# image: nginx\n", f"{BOIL}/setup.yaml:5: error: the image 'nginx' is not in images.txt"),
+        (f"{SERVE}/setup.yaml", "# image: nginx\n", f"{SERVE}/setup.yaml:10: error: the image 'nginx' is not in images.txt"),
         (f"{BOIL}/solution.sh", "kubectl run a --image=nginx:0.1\n", f"{BOIL}/solution.sh:2: error: the image 'nginx:0.1' is not in images.txt"),
         (f"{BOIL}/solution.sh", "kubectl set image deploy/a c=caddy:2\n", f"{BOIL}/solution.sh:2: error: the image 'caddy:2' is not in images.txt"),
         (f"{BOIL}/question.md", "Use `nginx:0.2`.\n", f"{BOIL}/question.md:2: error: the image 'nginx:0.2' is not in images.txt"),

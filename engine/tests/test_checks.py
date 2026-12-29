@@ -91,7 +91,7 @@ def test_all_checks_share_one_wait(run):
 
 def test_one_check_can_wait_longer(run):
     ready_after_two_seconds = '[ -e "$TRIES" ] || date +%s > "$TRIES"; [ $(($(date +%s) - $(cat "$TRIES"))) -ge 2 ]'
-    assert one(run('WITHIN=5 check 1 "Later" kubectl get pod', kubectl=ready_after_two_seconds)).passed
+    assert one(run('WITHIN=5 check 1 "Later" kubectl get pod', kubectl=ready_after_two_seconds, wait=1)).passed
 
 
 def test_a_check_that_hangs_does_not_stop_the_next_one(run):
@@ -161,3 +161,9 @@ def test_must_fail_finds_exec_after_other_options(run):
 def test_must_fail_accepts_what_a_blocked_program_says(run):
     says = "echo 'dial tcp 10.0.0.1:80: i/o timeout'; echo 'command terminated with exit code 1' >&2; exit 1"
     assert one(run('check 1 "Blocked" must_fail kubectl exec other -- client api', kubectl=says)).passed
+
+
+def test_an_untouched_cluster_is_checked_once_without_waiting(run):
+    begin = time.monotonic()
+    assert not one(run('WITHIN=9 check 1 "Later" false', wait=0)).passed
+    assert time.monotonic() - begin < 2

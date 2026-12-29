@@ -1,5 +1,6 @@
 """The engine behind ./dryrun. It knows nothing about a particular exam: see exams/*/exam.yaml."""
 
+import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -17,3 +18,8 @@ class Problem(Exception):
             return self.text
         path = self.path.relative_to(ROOT) if self.path.is_relative_to(ROOT) else self.path
         return f"{path}:{self.line}: {self.text}" if self.line else f"{path}: {self.text}"
+
+
+def say(text: str) -> None:
+    """Tells the user what is going on. Not part of a command's result, so it goes to stderr."""
+    print(text, file=sys.stderr, flush=True)

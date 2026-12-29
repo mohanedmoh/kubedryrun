@@ -2,7 +2,7 @@
 
 import difflib
 import re
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
 from dataclasses import dataclass
 from functools import cached_property
 from pathlib import Path, PurePosixPath
@@ -51,6 +51,14 @@ class Scenario:
             return read_checks(path.read_text())
         except Problem as problem:
             raise Problem(problem.text, path, problem.line) from None
+
+    def texts(self) -> Iterator[tuple[Path, str]]:
+        """Every text file, also those in files/."""
+        for path in sorted(p for p in self.path.rglob("*") if p.is_file()):
+            try:
+                yield path, path.read_text()
+            except UnicodeDecodeError:
+                pass
 
     @property
     def points(self) -> int:
@@ -110,6 +118,31 @@ def find(name: str, folder: Path | None = None) -> Scenario:
         raise Problem(f"There is no scenario '{wanted}'. {hint}")
     path = paths[wanted]
     return read_scenario(path, load_exam(path.parent.parent.name, folder))
+
+
+# A change to any of these can change the result of every scenario
+SHARED = ("engine/", "images/", "clusters/", ".github/workflows/", "versions.env", "images.txt", "dryrun")
+HARMLESS = ("engine/tests/", "engine/template/")
+
+
+def affected(paths: list[str], folder: Path | None = None) -> list[str]:
+    """The scenarios that must be proven again after a change to these files, relative to the repo."""
+    names = []
+    for key in exams.all_exams(folder):
+        for scenario in load_scenarios(load_exam(key, folder), lambda _: None):
+            own = f"exams/{key}/{scenario.domain}/{scenario.name}/"
+            if any(
+                path.startswith((own, f"exams/{key}/exam.yaml"))
+                or (path.startswith(SHARED) and not path.startswith(HARMLESS))
+                for path in paths
+            ):
+                names.append(scenario.name)
+    return names
+
+
+def groups(names: list[str], most: int) -> list[list[str]]:
+    """Splits the scenarios, so that several clusters can work at the same time."""
+    return [names[start::most] for start in range(min(most, len(names)))]
 
 
 def read_checks(text: str) -> list[Check]:
