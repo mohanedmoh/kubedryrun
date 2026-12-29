@@ -1,0 +1,7 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: sales
+data:
+  today.txt: |
+    Sales report: 37 paintings, 12 frames

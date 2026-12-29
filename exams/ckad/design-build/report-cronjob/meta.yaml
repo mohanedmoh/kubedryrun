@@ -1,0 +1,5 @@
+title: Print a report on a schedule
+skills: [workloads]
+namespace: accounting
+minutes: 6
+docs: [https://kubernetes.io/docs/concepts/workloads/controllers/cron-jobs/]
