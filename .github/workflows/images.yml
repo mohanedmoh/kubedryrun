@@ -1,0 +1,88 @@
+# Publishes the images that ./dryrun would otherwise build on every machine. The name of an image contains a checksum
+# of everything in it. A new image is only used once its digest is in images.lock, which takes a pull request.
+name: images
+
+on:
+  push:
+    branches: [main]
+    paths: ["images/**", "versions.env", "exams/*/exam.yaml", ".github/workflows/images.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency: images
+
+env:
+  REGISTRY: ghcr.io/${{ github.repository_owner }}
+
+jobs:
+  build:
+    if: github.ref == 'refs/heads/main'
+    strategy:
+      matrix:
+        include:
+        - { machine: ubuntu-latest, arch: amd64 }
+        - { machine: ubuntu-24.04-arm, arch: arm64 }
+    runs-on: ${{ matrix.machine }}
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      packages: write
+    outputs:
+      amd64: ${{ steps.push.outputs.amd64 }}
+      arm64: ${{ steps.push.outputs.arm64 }}
+    steps:
+    - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      with:
+        persist-credentials: false
+    - name: Build all of them, download none
+      run: |
+        : > images.lock
+        ./dryrun images
+    - run: echo "$TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+      env:
+        TOKEN: ${{ github.token }}
+    - name: Push those that images.lock does not have yet
+      id: push
+      env:
+        ARCH: ${{ matrix.arch }}
+      run: |
+        pushed=
+        for image in $(docker image ls --format '{{.Repository}}:{{.Tag}}' 'kubedryrun-*' | sort -u); do
+          if git show HEAD:images.lock | grep -q "^$image "; then continue; fi
+          docker tag "$image" "$REGISTRY/$image-$ARCH"
+          digest=$(docker push "$REGISTRY/$image-$ARCH" | sed -n 's/.* digest: \(sha256:[0-9a-f]*\) .*/\1/p')
+          pushed="$pushed $image@${digest:?}"
+        done
+        echo "$ARCH=$pushed" >> "$GITHUB_OUTPUT"
+
+  # One name for both kinds of machines. It is made from the digests above and never from names, because a name
+  # in a registry can be given to another image.
+  publish:
+    needs: build
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      packages: write
+    steps:
+    - run: echo "$TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+      env:
+        TOKEN: ${{ github.token }}
+    - env:
+        AMD64: ${{ needs.build.outputs.amd64 }}
+        ARM64: ${{ needs.build.outputs.arm64 }}
+      run: |
+        echo "New lines for \`images.lock\`:" >> "$GITHUB_STEP_SUMMARY"
+        for amd64 in $AMD64; do
+          image=${amd64%@*}
+          arm64=$(echo "$ARM64" | tr ' ' '\n' | grep "^$image@")
+          parts="$REGISTRY/${image%:*}@${amd64#*@} $REGISTRY/${image%:*}@${arm64#*@}"
+          # shellcheck disable=SC2086 # two words
+          docker buildx imagetools create --dry-run $parts > made.json
+          # shellcheck disable=SC2086
+          docker buildx imagetools create -t "$REGISTRY/$image" $parts
+          docker buildx imagetools inspect --raw "$REGISTRY/$image" > published.json
+          diff <(jq -S . made.json) <(jq -S . published.json) # nobody has put another one there
+          echo "    $image sha256:$(sha256sum published.json | cut -d ' ' -f 1)" >> "$GITHUB_STEP_SUMMARY"
+        done

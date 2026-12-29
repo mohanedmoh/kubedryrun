@@ -122,6 +122,7 @@ def test_a_check_needs_points_a_title_and_a_command(script):
         (["exams/demo/kettle/gone/check.sh"], []),
         (["versions.env"], ["serve-tea", "boil-water", "pour-water"]),
         (["images.txt"], ["serve-tea", "boil-water", "pour-water"]),
+        (["images.lock"], ["serve-tea", "boil-water", "pour-water"]),
         (["engine/checks.sh"], ["serve-tea", "boil-water", "pour-water"]),
         (["images/node/Dockerfile"], ["serve-tea", "boil-water", "pour-water"]),
         (["clusters/single-node/kind.yaml"], ["serve-tea", "boil-water", "pour-water"]),

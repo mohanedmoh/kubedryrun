@@ -121,7 +121,10 @@ def find(name: str, folder: Path | None = None) -> Scenario:
 
 
 # A change to any of these can change the result of every scenario
-SHARED = ("engine/", "images/", "clusters/", ".github/workflows/", "versions.env", "images.txt", "dryrun")
+SHARED = (
+    *("engine/", "images/", "clusters/", ".github/workflows/"),
+    *("versions.env", "images.txt", "images.lock", "dryrun"),
+)
 HARMLESS = ("engine/tests/", "engine/template/")
 
 

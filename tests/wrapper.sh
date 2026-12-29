@@ -12,6 +12,7 @@ failed=0
 repo="$tmp/my repo"
 mkdir "$repo" "$tmp/tools" "$tmp/docker"
 cp -R "$here/dryrun" "$here/versions.env" "$here/images" "$repo/"
+: > "$repo/images.lock"
 for tool in sh cat cksum cut dirname grep id printf pwd sed tr; do
   path=$(command -v "$tool") && [ -x "$path" ] && ln -s "$path" "$tmp/tools/$tool"
 done
@@ -26,6 +27,7 @@ case "$1 ${2:-}" in
   "image inspect")   [ "${IMAGE:-there}" = there ] ;;
   "ps "*)            [ "${RUNNING:-}" ] && echo 0123456789ab; true ;;
   "build "*)         [ "${BUILD:-works}" = works ] ;;
+  "pull "*)          [ "${PULL:-}" = works ] ;;
   "run "*)           exit "${EXIT:-0}" ;;
 esac
 FAKE
@@ -98,6 +100,25 @@ dry -- lint
 hasnt "[build]" "$log"
 dry IMAGE=missing -- lint
 has "[build]" "$log"; has "[KIND=v" "$log"; has "[run]" "$log"
+
+test_that "without a recorded digest nothing is downloaded, whatever the registry has"
+dry IMAGE=missing PULL=works -- lint
+hasnt "[pull]" "$log"; has "[build]" "$log"
+
+test_that "a ready-made image is downloaded by its digest, and then nothing is built"
+dry -- lint; wanted=$(printf '%s\n' "$log" | sed -n 's/.*\[inspect\] \[\(kubedryrun-engine:[0-9]*\)\]/\1/p')
+echo "$wanted sha256:0123" >> "$repo/images.lock"
+dry IMAGE=missing PULL=works -- lint
+is 0 "$code"; has "[pull] [-q] [ghcr.io/mohanedmoh/kubedryrun-engine@sha256:0123]" "$log"; hasnt "[build]" "$log"; has "[run]" "$log"
+has "docker [tag] [ghcr.io/mohanedmoh/kubedryrun-engine@sha256:0123] [$wanted]" "$log"
+
+test_that "if the download fails, it is built"
+dry IMAGE=missing -- lint
+has "[pull]" "$log"; has "[build]" "$log"; has "[run]" "$log"
+
+test_that "nothing is downloaded when the image is there"
+dry -- lint
+hasnt "[pull]" "$log"
 
 test_that "a failed build is reported and nothing is started"
 dry IMAGE=missing BUILD=fails -- lint

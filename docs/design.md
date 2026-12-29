@@ -191,6 +191,7 @@ Files are copied into the image without their permissions. Otherwise the permiss
 | The cluster's node is also the machine you `ssh` into | One container per cluster, and Pod and Service IPs are reachable as on a real node |
 | Traefik for Ingress, answering to class `nginx` | ingress-nginx was retired in March 2026. Traefik supports its common annotations |
 | The engine is Python, inside a container | Nobody has to install Python or `kubectl` |
+| Ready-made images are downloaded by digest, from `images.lock` | The engine controls Docker, so the name of an image in a registry is not enough to trust it |
 | Bash for checks | It is what candidates and cluster administrators already read |
 
 ## Not included

@@ -293,6 +293,16 @@ def affected(args):
     print("scenarios=" + json.dumps([" ".join(group) for group in groups(affected(args), 4)]))
 
 
+@command(("images", "for CI: prepare the images for the clusters and the terminal"))
+def images(args):
+    from . import hosts, terminal
+    from .exams import all_exams, load_exam
+
+    no_more("images", args)
+    names = [hosts.node_image(load_exam(key)) for key in all_exams()]
+    print(*dict.fromkeys(names), terminal.base_image(), sep="\n")
+
+
 @command(("unit [--cluster]", "the engine's own tests; with --cluster also those that need one"))
 def unit(args):
     import pytest
