@@ -9,9 +9,9 @@ You can also help without writing one. If a check refuses a right answer, or acc
 The engine is the Python code in `engine/`. It runs in a container, so there is nothing to install.
 
 ```sh
-./dryrun unit              # quick tests, about 10 seconds
-./dryrun unit --cluster    # also the tests that need a real cluster, about 10 minutes
-sh tests/wrapper.sh        # tests of the ./dryrun script itself
+./dryrun unit                # quick tests, about 10 seconds
+./dryrun unit --cluster      # also the tests that need real clusters, about 20 minutes
+sh tests/wrapper.sh          # tests of the ./dryrun script itself
 engine/tests/browser/run.sh  # a whole exam in a real browser, with pictures of every page
 ```
 
