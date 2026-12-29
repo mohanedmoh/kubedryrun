@@ -1,0 +1,31 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: sorter-settings
+data:
+  REGION: north
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: sorter
+spec:
+  selector:
+    matchLabels:
+      app: sorter
+  template:
+    metadata:
+      labels:
+        app: sorter
+    spec:
+      terminationGracePeriodSeconds: 1
+      containers:
+      - name: sorter
+        image: busybox:1.37
+        command:
+        - sh
+        - -c
+        - |
+          [ -n "$REGION" ] || { echo "fatal: REGION is not set"; exit 1; }
+          echo "sorting letters for the $REGION"
+          exec sleep infinity
