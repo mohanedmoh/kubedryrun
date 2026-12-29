@@ -1,0 +1,28 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: portal
+spec:
+  selector:
+    matchLabels:
+      app: portal
+  template:
+    metadata:
+      labels:
+        app: portal
+    spec:
+      terminationGracePeriodSeconds: 1
+      containers:
+      - name: portal
+        image: busybox:1.37
+        command: [sh, -c]
+        args:
+        - |
+          mkdir /www && cd /www
+          echo "Opening hours: 8 to 16" > index.html
+          echo yes > ready
+          echo yes > alive
+          exec httpd -f -p 80 -h /www
+        ports:
+        - name: http
+          containerPort: 80
