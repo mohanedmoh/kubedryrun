@@ -58,6 +58,11 @@ def test_field_takes_stars_literally(run):
     assert not one(run(script, kubectl="echo -n '1/2 0 0 0 0'")).passed
 
 
+def test_prints_says_what_it_expected_also_after_a_long_output(run):
+    result = one(run("""check 1 "Green" prints 'nginx/1.29' kubectl logs web""", kubectl="seq 100"))
+    assert result.reason == "expected output like 'nginx/1.29', but it ended with:\n97\n98\n99\n100"
+
+
 def test_prints_looks_for_a_pattern(run):
     script = """check 1 "Greets" prints '^hello' kubectl logs web"""
     assert one(run(script, kubectl="echo hello world")).passed

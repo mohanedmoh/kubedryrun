@@ -52,7 +52,14 @@ prints() {
   local pattern=$1 output
   shift
   output=$("$@" 2>&1) || { echo "$output"; return 1; }
-  grep -qE -- "$pattern" <<<"$output" || { echo "expected output like '$pattern', got: $output"; return 1; }
+  grep -qE -- "$pattern" <<<"$output" && return
+  # The learner sees the last 5 lines of a check
+  if (($(wc -l <<<"$output") > 4)); then
+    printf '%s\n' "expected output like '$pattern', but it ended with:" "$(tail -n 4 <<<"$output")"
+  else
+    echo "expected output like '$pattern', got: $output"
+  fi
+  return 1
 }
 
 # ready <resource>: a Pod is ready, or the rollout of a Deployment, StatefulSet or DaemonSet is finished
