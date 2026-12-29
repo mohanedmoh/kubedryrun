@@ -126,6 +126,27 @@ All three exams share the same setup: 2 hours, 15 to 20 tasks, `ssh` to a host p
 | CKS | gVisor | Its docs only cover minikube, so try it on kind first |
 | CKS | AppArmor | Not supported by kind. Needs a small virtual machine as host, or is left out |
 
+## Measured
+
+Tried before any of the engine was written, on a Linux machine with 8 CPUs and 10 GB of RAM, with kind v0.33.0 and Kubernetes v1.37.0.
+
+| | |
+|---|---|
+| New cluster | 42 to 60 seconds, 85 to 106 with Ingress and metrics-server |
+| Memory | 0.7 to 1 GB per cluster |
+| Disk | 1.3 GB once for the node image, plus 1.6 GB per cluster |
+| Cluster stopped and started again | Answers after 15 seconds, with all work intact |
+| Idle cluster | No change to its 307 objects in five minutes |
+| Reset of 24 objects of 21 kinds | 15 to 20 seconds |
+| inotify instances | About 50 per cluster, plus 2 per Pod |
+
+What this taught us:
+
+- **An exam needs a higher inotify limit than many Linux systems allow.** The default is 128 for all containers together. Two empty clusters already use about 115. One cluster for testing scenarios fits.
+- **A reset stops the workloads first, and only then deletes the namespace.** Deleting the namespace straight away took 49 seconds, because Kubernetes gives every Pod 30 seconds to stop.
+- **A reset never deletes a volume that the cluster made for a claim.** The cluster removes it itself. Doing it by hand leaves its folder behind.
+- **Files are copied into the node image without their permissions.** Otherwise they depend on the settings of whoever cloned the repository, and `sshd` refused every login.
+
 ## Decisions
 
 | Decision | Why |
