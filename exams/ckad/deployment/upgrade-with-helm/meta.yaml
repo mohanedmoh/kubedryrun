@@ -1,0 +1,7 @@
+title: Upgrade a Helm release without losing its settings
+skills: [helm]
+namespace: garden
+minutes: 7
+docs:
+- https://helm.sh/docs/helm/helm_upgrade/
+- https://helm.sh/docs/helm/helm_uninstall/
