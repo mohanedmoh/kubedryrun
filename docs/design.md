@@ -1,0 +1,141 @@
+# Design
+
+kubedryrun is a practice exam for the CKAD that anyone can extend. One rule shapes everything else:
+
+> A scenario is only merged when its checks fail on an untouched cluster and pass after its solution, on the Kubernetes version the real exam uses.
+
+## Goals
+
+**For learners**
+- Docker is the only thing to install. One command starts everything.
+- It works like the real exam: 2 hours, 16 tasks spread by the official weights, `ssh` to a named host for each task, 66% to pass.
+- The report gives the reason for every lost point, and shows the tested solution.
+- Results are remembered. Any scenario can be repeated, and one task can be reset without touching the others.
+
+**For people adding scenarios**
+- A scenario is one folder of small files.
+- The same test runs on your machine and in CI, on a real cluster.
+
+**For the project**
+- A new exam is a new folder, not new code.
+- Only original or compatibly licensed content. Never questions from a real exam or a paid course.
+- It keeps to itself: it does not touch `~/.kube/config`, your other clusters or your other containers.
+
+## How it works
+
+```
+your machine (needs only Docker)
+ ./dryrun ──> engine container ──(Docker socket)──> creates the clusters
+                                                          │
+ browser ──> exam page + terminal                         v
+                   └──> base ──ssh──> ckad01 / ckad02
+                                      kind nodes with kubectl (k), helm, yq,
+                                      curl, wget, man, vim and podman
+```
+
+Adding and testing scenarios uses one cluster. An exam uses two, so solving a task on the wrong host fails, as it does in the real exam.
+
+Contributed scripts run inside the cluster's container, not directly on your machine. **That is not a safety wall:** kind nodes are privileged containers. Read a stranger's scenario before you run it, or let CI run it.
+
+## An exam
+
+Everything that makes the CKAD the CKAD is in `exams/ckad/exam.yaml`:
+
+```yaml
+title: Certified Kubernetes Application Developer
+node_image: kindest/node:v1.37.0@sha256:a1ed56cf…
+minutes: 120
+tasks: 16
+pass_mark: 66
+cluster: single-node            # a folder in clusters/
+hosts: [ckad01, ckad02]
+docs: [https://kubernetes.io/docs/, https://kubernetes.io/blog/, https://helm.sh/docs/]
+domains:
+  services-networking:
+    title: Services and Networking
+    weight: 20
+    skills: [network-policies, services, ingress]
+```
+
+The engine knows nothing about a particular exam. Its own tests use a made-up one.
+
+## A scenario
+
+```
+exams/ckad/services-networking/allow-frontend-only/
+  meta.yaml          title, skills, namespace, minutes, docs links
+  question.md        what the candidate reads
+  setup.yaml         starting state (optional; setup.sh also works)
+  solution.sh        the expected solution
+  check.sh           the checks and their points
+  solution-*.sh      other valid answers (optional)
+  wrong-*.sh         common mistakes that must lose points (optional)
+  files/             copied to /opt/course/<namespace>/ (optional)
+```
+
+`setup` and `check.sh` run with the scenario's namespace preset. Solutions run as the user `candidate` in the namespace `default`, exactly as a learner would type them. The solution shown to learners is `solution.sh` itself, so it cannot drift from what was tested.
+
+Anything a scenario creates outside its namespace carries the namespace name in its own name. That keeps two tasks of one exam apart, and lets one task be reset alone.
+
+**Checks test what happens, not how it was written.** A check that compares `matchLabels` would refuse a valid answer that uses `matchExpressions`. A check that tries the connection accepts both.
+
+## The test
+
+`./dryrun test <scenario>` runs the quick checks of `lint`, then:
+
+| Step | Must be true |
+|---|---|
+| Untouched cluster | Every check fails |
+| Each `solution*.sh` | Every check passes |
+| Each `wrong*.sh` | At least one check fails |
+| Cleanup | Nothing is left, and no object of the original cluster was changed |
+
+Setup settles first: the engine waits until the Pods from `setup` are ready. Otherwise a check could "fail" only because a Pod was still starting.
+
+## Score
+
+- Each check gives all its points or none, so a task can be partly right.
+- Inside a domain every task counts the same. Each domain counts for its official weight.
+- If a cluster does not answer, its tasks are "not graded", never 0. The report then shows a range, and says passed or failed only if both ends agree.
+
+Adding up plain points would be simpler, but it can pass a weak candidate. In one simulated exam, three solved domains held 76% of the points and were worth 55% by the official weights.
+
+## Picking tasks
+
+- The number of tasks per domain follows the official weights: 3/3/3/4/3 for 16 CKAD tasks.
+- Inside a domain, what was never tried comes first, then what was tried longest ago. Wrong answers do not come first, because the last report has just shown their solution.
+- Every scenario belongs to one exam, one domain and at least one official skill.
+
+## An unfinished exam is protected
+
+It keeps its clusters and its own copy of the scenarios until it is finished, also when the repository is updated in between. `try`, `test` and `down` refuse to run, because they would wipe the work.
+
+Resetting one task never rebuilds a cluster by itself, because other tasks live there.
+
+## Room for the CKA and CKS
+
+All three exams share the same setup: 2 hours, 15 to 20 tasks, `ssh` to a host per task. Exams and cluster layouts are folders. Scripts run on the host itself, not through the Kubernetes API, so checks can read files and services even when a cluster is broken.
+
+| For | What it still needs | Known so far |
+|---|---|---|
+| CKA | A layout with workers, `ssh` to each node | Every node already has `sshd` |
+| CKA | Tasks that break the cluster (kubelet, etcd, API server) | Each needs a cluster of its own. Memory limits how many fit in one exam |
+| CKA | Cluster upgrades | kubeadm's own test tool, kinder, does them on kind nodes |
+| CKS | Audit log, encryption of Secrets, admission webhooks | Changes to API server files, so a cluster of its own |
+| CKS | Cilium, Istio, Falco | All three have official pages for kind. Falco's page says it does not work with Docker on macOS |
+| CKS | gVisor | Its docs only cover minikube, so try it on kind first |
+| CKS | AppArmor | Not supported by kind. Needs a small virtual machine as host, or is left out |
+
+## Decisions
+
+| Decision | Why |
+|---|---|
+| kind for the clusters | It uses kubeadm, so it has the files and services that CKA and CKS tasks are about |
+| The cluster's node is also the machine you `ssh` into | One container per cluster, and Pod and Service IPs are reachable as on a real node |
+| Traefik for Ingress, answering to class `nginx` | ingress-nginx was retired in March 2026. Traefik supports its common annotations |
+| The engine is Python, inside a container | Nobody has to install Python or `kubectl` |
+| Bash for checks | It is what candidates and cluster administrators already read |
+
+## Not included
+
+A full remote desktop, a hosted service or accounts, and running on Podman instead of Docker.

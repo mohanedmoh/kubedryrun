@@ -1,0 +1,5 @@
+# results, sessions and copies of a running exam
+.kubedryrun/
+
+__pycache__/
+.pytest_cache/
