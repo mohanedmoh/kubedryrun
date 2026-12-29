@@ -1,0 +1,21 @@
+# The namespace is already there. Everything here is created in it.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: web
+spec:
+  selector:
+    matchLabels:
+      app: web
+  template:
+    metadata:
+      labels:
+        app: web
+    spec:
+      containers:
+      - name: nginx
+        image: nginx:1.28-alpine
+        readinessProbe:
+          httpGet:
+            port: 80
+          periodSeconds: 1

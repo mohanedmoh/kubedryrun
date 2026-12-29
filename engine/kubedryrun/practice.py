@@ -1,0 +1,134 @@
+"""Practising scenarios in the terminal: read the question, solve it in a shell, see what is missing."""
+
+import sys
+import time
+from datetime import datetime
+
+from . import Problem, hosts, progress
+from .exams import all_exams, load_exam
+from .grade import Grade, grade
+from .hosts import Host
+from .reset import reset_host
+from .scenarios import Scenario, find, load_scenarios
+from .snapshot import checksums, objects
+from .start import start
+
+
+def choose(names: list[str], failed: bool, skill: str | None) -> list[Scenario]:
+    if names:
+        return [find(name) for name in names]
+    exams = [load_exam(key) for key in all_exams()]
+    if failed:
+        found = [scenario for exam in exams for scenario in progress.unsolved(exam)]
+        if not found:
+            print("Everything that you tried is solved.")
+        return found
+    if skill:
+        found = [s for exam in exams for s in load_scenarios(exam, lambda _: None) if skill in s.skills]
+        if not found:
+            raise Problem(f"There is no scenario for '{skill}' yet. You could add the first one: ./dryrun new")
+        return found
+    raise Problem("Say which one: ./dryrun try <name>, or --failed, or --skill <skill>. ./dryrun list shows them all.")
+
+
+def practise(scenarios: list[Scenario]) -> None:
+    if not has_terminal():
+        raise Problem("This needs a terminal, because it opens a shell for you.")
+    run = f"{datetime.now():%Y%m%d-%H%M%S}"
+    for number, scenario in enumerate(scenarios, 1):
+        if not one(scenario, run, last=number == len(scenarios)):
+            break
+    print("The cluster stays, so the next start is quick. ./dryrun down removes it.")
+
+
+def one(scenario: Scenario, run: str, last: bool) -> bool:
+    """Practises one scenario until the learner has enough. Returns whether to go on with the next one."""
+    exam = load_exam(scenario.exam)
+    host = hosts.ensure(exam, exam.hosts[0])
+    helped, resets, key = False, 0, "a"
+    while key in "ac":
+        if key == "a":
+            print(f"\nPreparing {scenario.name} on {host.name} ...", flush=True)
+            reset_host(exam, host)
+            start(host, scenario)
+            leave_question(host, scenario)
+            untouched, seconds = traces(host), 0.0
+            print(introduction(scenario))
+        begin = time.monotonic()
+        host.shell()
+        seconds += time.monotonic() - begin
+
+        print("\nChecking ...", flush=True)
+        attempted = traces(host) != untouched  # before grading, because a check may create something itself
+        result = grade(host, scenario)
+        print(report(scenario, result, seconds, attempted))
+        if not result.problem:
+            options = {"attempted": attempted, "help": helped, "resets": resets}
+            progress.save(scenario, result, run=run, mode="practice", seconds=round(seconds), **options)
+
+        while (key := ask(last)) == "s":
+            helped = True
+            print(solution(scenario))
+        resets += key == "a"
+    return key == "n"
+
+
+def ask(last: bool) -> str:
+    choices = {"c": "continue", "a": "start again", "s": "show the solution", "n": "next scenario", "q": "quit"}
+    if last:
+        del choices["n"]
+    while True:
+        try:
+            key = input("\n" + "   ".join(f"[{k}] {text}" for k, text in choices.items()) + ": ").strip().lower()[:1]
+        except EOFError:
+            return "q"
+        if key in choices:
+            return key
+
+
+def introduction(scenario: Scenario) -> str:
+    line = "-" * 78
+    return f"""
+{line}
+{scenario.title}  ({scenario.points} points, about {scenario.minutes} minutes)
+
+{scenario.question.strip()}
+{line}
+Solve it in this shell, and type exit when you are done. The question is also in ~/question.md.
+Allowed in the exam: {" ".join(scenario.docs)}
+"""
+
+
+def report(scenario: Scenario, result: Grade, seconds: float, attempted: bool) -> str:
+    if result.problem:
+        return f"\nNot graded: {result.problem}"
+    lines = [""]
+    for r in result.results:
+        lines.append(f"  {'ok  ' if r.passed else 'FAIL'}  {r.points}  {r.title}")
+        lines += [] if r.passed else [f"           {text}" for text in r.reason.splitlines()]
+    minutes, rest = divmod(round(seconds), 60)
+    verdict = "Solved! " if result.full else ""
+    lines += ["", f"{verdict}{result.points} of {result.total} points in {minutes}:{rest:02} (target {scenario.minutes}:00)"]
+    if not attempted:
+        lines.append("You changed nothing, so this does not count as an attempt.")
+    return "\n".join(lines)
+
+
+def solution(scenario: Scenario) -> str:
+    links = "\n".join(scenario.docs)
+    return f"\n{scenario.solutions[0].read_text().strip()}\n\nRead more:\n{links}"
+
+
+def leave_question(host: Host, scenario: Scenario) -> None:
+    host.do("cat > ~/question.md", user="candidate", stdin=scenario.question)
+
+
+def traces(host: Host) -> object:
+    """Changes as soon as a learner has done something that could count."""
+    files = "find /opt/course -type f -exec sha256sum {} +; find /opt/course"
+    images = "podman images --format '{{.Repository}}:{{.Tag}} {{.ID}}'"
+    return checksums(objects(host)), host.do(files), host.run(images, user="candidate").out
+
+
+def has_terminal() -> bool:
+    return sys.stdin.isatty() and sys.stdout.isatty()

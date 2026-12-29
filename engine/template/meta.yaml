@@ -1,0 +1,5 @@
+title: Update and scale a web server
+skills: [SKILL]
+namespace: NAMESPACE
+minutes: 5
+docs: [https://kubernetes.io/docs/concepts/workloads/controllers/deployment/]

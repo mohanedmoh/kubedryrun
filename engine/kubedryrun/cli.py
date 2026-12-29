@@ -1,8 +1,10 @@
 """The commands of ./dryrun."""
 
 import difflib
+import json
 import sys
 from collections.abc import Callable
+from functools import partial
 from typing import NamedTuple
 
 from . import ROOT, Problem
@@ -30,21 +32,178 @@ def count(number: int, thing: str) -> str:
     return f"{number} {thing}" if number == 1 else f"{number} {thing}s"
 
 
+def closest(word: str, known, otherwise: str | None = None) -> str:
+    """A hint for a word that is not known."""
+    close = difflib.get_close_matches(word, known, 1)
+    return f"Did you mean '{close[0]}'?" if close else otherwise or f"There is: {', '.join(known)}"
+
+
+def take(args: list[str], option: str) -> str | None:
+    """Removes an option and its value from the arguments, and returns the value."""
+    if option not in args:
+        return None
+    place = args.index(option)
+    if place + 1 == len(args):
+        raise Problem(f"{option} needs a value")
+    args.pop(place)
+    return args.pop(place)
+
+
+def known_skill(skill: str | None) -> str | None:
+    from .exams import all_exams, load_exam
+
+    skills = [s for key in all_exams() for domain in load_exam(key).domains.values() for s in domain.skills]
+    if skill and skill not in skills:
+        raise Problem(f"There is no skill '{skill}'. {closest(skill, skills)}")
+    return skill
+
+
+@command(("new <exam>/<domain>/<name>", "create a working scenario to edit"))
+def new(args):
+    from .new import new
+
+    folder = new(args[0] if args else "").relative_to(ROOT, walk_up=True)
+    print(f"Created {folder}. It already works:\n")
+    print(f"  ./dryrun test {folder.name}\n")
+    print("Change it step by step, and test again. docs/adding-a-scenario.md explains every file.")
+
+
+@command(
+    ("test [name...]", "prove that the checks fail before the solution and pass after it"),
+    ("test --together [name...]", "prove that they work on one cluster at the same time, as in an exam"),
+)
+def test(args):
+    from . import hosts, prove
+    from .exams import load_exam
+    from .lint import lint
+    from .scenarios import find
+
+    at_once = "--together" in args
+    args = [arg for arg in args if arg != "--together"]
+    chosen = [find(name) for name in args] or every_scenario()
+    found = lint([scenario.name for scenario in chosen] if args else [])
+    print(*found, sep="\n", end="\n\n" if found else "")
+    if any(finding.level == "error" for finding in found):
+        return 1
+    if at_once:
+        everything = {key: [s for s in chosen if s.exam == key] for key in dict.fromkeys(s.exam for s in chosen)}
+        jobs = [(f"{key}, all at once", key, partial(prove.together, scenarios=some)) for key, some in everything.items()]
+    else:
+        jobs = [(s.name, s.exam, partial(prove.prove, scenario=s)) for s in chosen]
+    failed = []
+    for name, key, proof in jobs:
+        exam = load_exam(key)
+        host = hosts.ensure(exam, exam.hosts[0])
+        print(name)
+        try:
+            for step in proof(exam, host):
+                print_step(*step)
+                failed += [] if step.ok else [name]
+        except Problem as problem:
+            print_step(False, "setup", str(problem))
+            failed.append(name)
+        print()
+    names = list(dict.fromkeys(failed))
+    result = f"{len(names)} not proven: {', '.join(names)}" if names else "all proven"
+    print(f"{count(len(chosen), 'scenario')}, {result}")
+    return 1 if names else 0
+
+
+def print_step(ok: bool, name: str, text: str) -> None:
+    first, *more = text.split("\n")
+    print(f"  {'ok  ' if ok else 'FAIL'}  {name:<30}  {first}".rstrip())
+    for line in more:
+        print(" " * 40 + line)
+
+
+def every_scenario() -> list:
+    from .exams import all_exams, load_exam
+    from .scenarios import load_scenarios
+
+    return [scenario for key in all_exams() for scenario in load_scenarios(load_exam(key), lambda _: None)]
+
+
 @command(("lint [name...]", "quick checks of scenarios, needs no cluster"))
 def lint(args):
-    from .exams import all_exams, load_exam
     from .lint import lint
-    from .scenarios import find, load_scenarios
+    from .scenarios import find
 
     names = [find(name).name for name in args]
     found = lint(names)
     for finding in found:
         print(finding)
-    total = len(names) or sum(len(load_scenarios(load_exam(key), lambda _: None)) for key in all_exams())
     levels = [finding.level for finding in found]
     summary = [count(levels.count(level), level) for level in ("error", "warning") if level in levels]
-    print(", ".join([count(total, "scenario"), *(summary or ["no problems"])]))
+    print(", ".join([count(len(names) or len(every_scenario()), "scenario"), *(summary or ["no problems"])]))
     return 1 if "error" in levels else 0
+
+
+@command(
+    ("try <name>", "solve it in a shell, and get it graded"),
+    ("try --failed", "everything that you tried but did not solve"),
+    ("try --skill <skill>", "everything on one official skill"),
+)
+def try_(args):
+    from . import practice
+
+    skill = known_skill(take(args, "--skill"))
+    scenarios = practice.choose([a for a in args if a != "--failed"], "--failed" in args, skill)
+    if scenarios:
+        practice.practise(scenarios)
+
+
+@command(("reset <name>", "start one question again, for example while you work on it"))
+def reset(args):
+    from . import grade, hosts, reset
+    from .exams import load_exam
+    from .scenarios import find
+
+    if not args:
+        raise Problem("Say which one: ./dryrun reset <name>")
+    scenario = find(args[0])
+    exam = load_exam(scenario.exam)
+    host = hosts.ensure(exam, exam.hosts[0])
+    try:
+        strays = reset.reset_scenario(host, scenario)
+    except reset.Stuck as problem:
+        raise Problem(f"{problem.text}\nOr leave your shell and run ./dryrun try {scenario.name} again.") from None
+    result = grade.grade(host, scenario, wait=0)
+    if result.problem or result.points:
+        passed = ", ".join(r.title for r in result.results if r.passed)
+        raise Problem(result.problem or f"The start of {scenario.name} is wrong. These checks already pass: {passed}")
+    print(f"{scenario.name} starts again on {host.name}.")
+    if strays:
+        print("These belong to no task, so they were not touched: " + ", ".join(strays))
+
+
+@command(("list [--skill <skill>]", "all scenarios by domain, with your last result"))
+def list_(args):
+    from . import progress
+
+    print(progress.overview(known_skill(take(args, "--skill"))))
+
+
+@command(("progress", "what is solved so far, and which skills are weakest"))
+def progress(args):
+    from . import progress
+
+    print(progress.summary())
+
+
+@command(("down", "remove our clusters and containers"))
+def down(args):
+    from . import hosts
+
+    removed = hosts.remove_all()
+    print(f"Removed {', '.join(removed)}" if removed else "There is nothing to remove.")
+
+
+@command(("affected [file...]", "for CI: what to test after a change to these files"))
+def affected(args):
+    from .scenarios import SHARED, affected, groups
+
+    print("engine=" + ("true" if any(path.startswith(SHARED) for path in args) else "false"))
+    print("scenarios=" + json.dumps([" ".join(group) for group in groups(affected(args), 4)]))
 
 
 @command(("unit [--cluster]", "the engine's own tests; with --cluster also those that need one"))
@@ -67,8 +226,7 @@ def main(argv: list[str]) -> int:
         return 0
     name, *args = argv
     if name not in COMMANDS:
-        close = difflib.get_close_matches(name, COMMANDS, 1)
-        hint = f"Did you mean '{close[0]}'?" if close else "Run ./dryrun to see all commands."
+        hint = closest(name, COMMANDS, "Run ./dryrun to see all commands.")
         print(f"There is no command '{name}'. {hint}", file=sys.stderr)
         return 2
     try:
