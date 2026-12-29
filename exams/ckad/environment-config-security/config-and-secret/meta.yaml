@@ -1,0 +1,7 @@
+title: Give an application its settings and its password
+skills: [config-maps, secrets]
+namespace: theatre
+minutes: 8
+docs:
+- https://kubernetes.io/docs/concepts/configuration/configmap/
+- https://kubernetes.io/docs/concepts/configuration/secret/

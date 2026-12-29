@@ -1,0 +1,18 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: website
+spec:
+  selector:
+    matchLabels:
+      app: website
+  template:
+    metadata:
+      labels:
+        app: website
+    spec:
+      terminationGracePeriodSeconds: 1
+      containers:
+      - name: website
+        image: busybox:1.37
+        command: [sleep, infinity]
