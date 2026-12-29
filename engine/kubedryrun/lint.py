@@ -168,10 +168,10 @@ def scripts(scenario: Scenario, exam: Exam) -> Iterator[Finding]:
         better = (
             "checks wait by themselves, or longer with WITHIN=30 check ..."
             if path.name == "check.sh"
-            else "use kubectl wait or kubectl rollout status"
+            else "use kubectl wait, kubectl rollout status, or a loop until something is true"
         )
         for node, name, _ in bash.commands(bash.parse(path.read_text())):
-            if name == "sleep":
+            if name == "sleep" and not (path.name != "check.sh" and bash.in_loop(node)):
                 yield error(path, f"no 'sleep': {better}", bash.line(node))
 
 

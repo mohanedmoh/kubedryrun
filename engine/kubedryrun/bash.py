@@ -24,6 +24,14 @@ def line(node: Node) -> int:
     return node.start_point.row + 1
 
 
+def in_loop(node: Node) -> bool:
+    """Whether it is inside "while" or "until"."""
+    while node := node.parent:
+        if node.type == "while_statement":  # also the name of "until"
+            return True
+    return False
+
+
 def words(command: Node) -> list[Node]:
     """The command and its arguments, without settings like A=b in front of it."""
     return [n for n in command.named_children if n.type != "variable_assignment"]
