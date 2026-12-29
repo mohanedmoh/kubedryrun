@@ -1,0 +1,54 @@
+#!/bin/sh
+# Starts kubedryrun. You only need Docker, everything else runs in containers.
+set -eu
+
+repo=$(CDPATH='' cd -- "$(dirname -- "$0")" && pwd)
+engine=kubedryrun-engine
+
+stop() { printf '%s\n' "$1" >&2; exit 1; }
+
+command -v docker >/dev/null 2>&1 || stop "kubedryrun needs Docker. Get it from https://docs.docker.com/get-docker/"
+error=$(docker version 2>&1 >/dev/null) || stop "Docker does not answer. $error"
+
+# Only these commands work with clusters. The others get neither Docker nor a network.
+clusters=no
+case "${1:-}" in
+  test | try | reset | exam | down) clusters=yes ;;
+  unit) case " $* " in *" --cluster "*) clusters=yes ;; esac ;;
+esac
+
+if [ "$clusters" = yes ] && [ -n "$(docker ps -q --filter "name=^$engine\$")" ]; then
+  [ "$1" = reset ] || stop "Another kubedryrun is already running. Finish it first."
+  exec docker exec "$engine" python -m kubedryrun "$@"
+fi
+
+image=$engine:$(cat "$repo/versions.env" "$repo"/images/engine/* | cksum | cut -d ' ' -f 1)
+if ! docker image inspect "$image" >/dev/null 2>&1; then
+  echo "Preparing kubedryrun. This is only needed once per version." >&2
+  # shellcheck disable=SC2046 # one word per version, on purpose
+  docker build -q -t "$image" $(sed -n 's/^[A-Z0-9_]*=/--build-arg &/p' "$repo/versions.env") "$repo/images/engine" >/dev/null ||
+    stop "The engine image could not be built. The reason is above."
+fi
+
+# With rootless Docker, root in the container is you on this machine.
+user=$(id -u):$(id -g)
+socket=/var/run/docker.sock
+case $(docker info --format '{{.SecurityOptions}}') in
+  *name=rootless*)
+    user=0:0
+    socket=${DOCKER_HOST:-$(docker context inspect --format '{{.Endpoints.docker.Host}}')}
+    socket=${socket#unix://}
+    ;;
+esac
+
+set -- "$image" "$@"
+if [ "$clusters" = yes ]; then
+  docker rm "$engine" >/dev/null 2>&1 || true # left over after a crash; a running one stays
+  set -- --name "$engine" -v "$socket:/var/run/docker.sock" "$@"
+else
+  set -- --network none --user "$user" "$@"
+fi
+if [ -t 0 ] && [ -t 1 ]; then
+  set -- -it -e TERM "$@"
+fi
+exec docker run --rm --init -v "$repo:/repo" "$@"

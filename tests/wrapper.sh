@@ -1,0 +1,121 @@
+#!/bin/sh
+# Tests ./dryrun with a fake docker that writes down what it is asked to do.
+# Needs no Docker:  sh tests/wrapper.sh
+set -u
+
+here=$(CDPATH='' cd -- "$(dirname -- "$0")/.." && pwd)
+tmp=$(mktemp -d "${TMPDIR:-/tmp}/dryrun-test.XXXXXX")
+trap 'rm -r "$tmp"' EXIT
+failed=0
+
+# A copy of the repo in a folder with a space in its name, and a PATH without the real docker.
+repo="$tmp/my repo"
+mkdir "$repo" "$tmp/tools" "$tmp/docker"
+cp -R "$here/dryrun" "$here/versions.env" "$here/images" "$repo/"
+for tool in sh cat cksum cut dirname grep id printf pwd sed tr; do
+  path=$(command -v "$tool") && [ -x "$path" ] && ln -s "$path" "$tmp/tools/$tool"
+done
+
+cat > "$tmp/docker/docker" <<'FAKE'
+#!/bin/sh
+{ printf 'docker'; for a in "$@"; do printf ' [%s]' "$a"; done; printf '\n'; } >> "$LOG"
+case "$1 ${2:-}" in
+  "version "*)       [ -z "${DOWN:-}" ] || { echo "Cannot connect to the Docker daemon" >&2; exit 1; } ;;
+  "info "*)          echo "${SECURITY:-[name=seccomp]}" ;;
+  "context inspect") echo "unix:///run/user/1000/docker.sock" ;;
+  "image inspect")   [ "${IMAGE:-there}" = there ] ;;
+  "ps "*)            [ "${RUNNING:-}" ] && echo 0123456789ab; true ;;
+  "build "*)         [ "${BUILD:-works}" = works ] ;;
+  "run "*)           exit "${EXIT:-0}" ;;
+esac
+FAKE
+chmod +x "$tmp/docker/docker"
+
+# dry <settings for the fake docker> -- <arguments>: sets $out, $code and $log
+dry() {
+  LOG="$tmp/log"; : > "$LOG"
+  settings="LOG=$LOG PATH=$tmp/docker:$tmp/tools"
+  while [ "$1" != -- ]; do settings="$settings $1"; shift; done; shift
+  # shellcheck disable=SC2086
+  out=$(cd / && env -i $settings "$repo/dryrun" "$@" 2>&1 </dev/null); code=$?
+  log=$(cat "$LOG")
+}
+test_that() { name=$1; }
+problem() { failed=$((failed + 1)); printf 'FAIL  %s: %s\n' "$name" "$1"; }
+has()  { case "$2" in *"$1"*) ;; *) problem "expected '$1' in: $2" ;; esac; }
+hasnt() { case "$2" in *"$1"*) problem "did not expect '$1' in: $2" ;; esac; }
+is()   { [ "$1" = "$2" ] || problem "expected '$1', got '$2'"; }
+
+test_that "a missing docker gives one clear sentence"
+LOG="$tmp/log"; out=$(env -i PATH="$tmp/tools" "$repo/dryrun" lint 2>&1); code=$?
+is 1 "$code"; has "needs Docker" "$out"; is 1 "$(printf '%s\n' "$out" | grep -c .)"
+
+test_that "a stopped docker gives one clear sentence"
+dry DOWN=yes -- lint
+is 1 "$code"; has "does not answer" "$out"; has "Cannot connect" "$out"; is 1 "$(printf '%s\n' "$out" | grep -c .)"; hasnt "[run]" "$log"
+
+test_that "it finds the repo from another folder, also with a space in the path"
+dry -- lint one "two words"
+is 0 "$code"; has "[$repo:/repo]" "$log"; has "[lint] [one] [two words]" "$log"
+
+test_that "quick commands get no docker socket, no network, and run as the user"
+for c in new lint list progress unit; do
+  dry -- "$c"
+  hasnt docker.sock "$log"; has "[--network] [none]" "$log"; has "[--user] [$(id -u):$(id -g)]" "$log"
+done
+
+test_that "no command at all is treated like a quick one"
+dry --
+hasnt docker.sock "$log"; is 0 "$code"
+
+test_that "commands that need clusters get the socket and a fixed name"
+for c in test try reset exam down "unit --cluster"; do
+  # shellcheck disable=SC2086
+  dry -- $c
+  has "[/var/run/docker.sock:/var/run/docker.sock]" "$log"; has "[--name] [kubedryrun-engine]" "$log"; hasnt "[--user]" "$log"
+done
+
+test_that "without a terminal nothing can ask for input"
+dry -- test
+hasnt "[-it]" "$log"; hasnt "[-i]" "$log"; hasnt "[-t]" "$log"
+
+test_that "the exit code is passed on"
+dry EXIT=3 -- test
+is 3 "$code"
+
+test_that "the image is only built when it is not there"
+dry -- lint
+hasnt "[build]" "$log"
+dry IMAGE=missing -- lint
+has "[build]" "$log"; has "[KIND=v" "$log"; has "[run]" "$log"
+
+test_that "a failed build is reported and nothing is started"
+dry IMAGE=missing BUILD=fails -- lint
+is 1 "$code"; has "could not be built" "$out"; hasnt "[run]" "$log"
+
+test_that "the image name changes with the versions"
+dry -- lint; before=$(printf '%s\n' "$log" | grep 'image\] \[inspect')
+echo 'EXTRA=1' >> "$repo/versions.env"
+dry -- lint; after=$(printf '%s\n' "$log" | grep 'image\] \[inspect')
+[ "$before" != "$after" ] || problem "still the same image: $after"
+
+test_that "a second one is refused while the first is running"
+dry RUNNING=yes -- test
+is 1 "$code"; has "already running" "$out"; hasnt "[run]" "$log"
+
+test_that "reset goes to the one that is running"
+dry RUNNING=yes -- reset some-task
+is 0 "$code"; has "docker [exec]" "$log"; has "[kubedryrun-engine]" "$log"; has "[reset] [some-task]" "$log"; hasnt "[run]" "$log"
+
+test_that "quick commands work while another one is running"
+dry RUNNING=yes -- lint
+is 0 "$code"; has "[run]" "$log"
+
+test_that "rootless docker: its own socket, and root in the container is the user"
+dry "SECURITY=[name=rootless]" -- test
+has "[/run/user/1000/docker.sock:/var/run/docker.sock]" "$log"
+dry "SECURITY=[name=rootless]" -- lint
+has "[--user] [0:0]" "$log"
+
+if [ "$failed" -gt 0 ]; then echo "$failed problems"; exit 1; fi
+echo "ok    ./dryrun"
