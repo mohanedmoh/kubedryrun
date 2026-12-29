@@ -73,6 +73,37 @@ def one(scenario: Scenario, run: str, last: bool) -> bool:
     return key == "n"
 
 
+class Practice:
+    """The same on the exam page: one scenario without a clock, and the solution is one click away."""
+
+    def __init__(self, scenario: Scenario):
+        self.scenario = scenario
+        self.exam = load_exam(scenario.exam)
+        self.host = hosts.ensure(self.exam, self.exam.hosts[0])
+        self.run, self.helped, self.resets = f"{datetime.now():%Y%m%d-%H%M%S}", False, -1
+        self.again()
+
+    def again(self) -> None:
+        reset_host(self.exam, self.host)
+        start(self.host, self.scenario)
+        self.untouched, self.begin = traces(self.host), time.monotonic()
+        self.resets += 1
+
+    def check(self) -> tuple[Grade, bool]:
+        """The grade, and whether the learner has done something."""
+        seconds = round(time.monotonic() - self.begin)
+        attempted = traces(self.host) != self.untouched
+        result = grade(self.host, self.scenario)
+        if not result.problem:
+            options = {"attempted": attempted, "help": self.helped, "resets": self.resets}
+            progress.save(self.scenario, result, run=self.run, mode="practice", seconds=seconds, **options)
+        return result, attempted
+
+    def solution(self) -> str:
+        self.helped = True
+        return self.scenario.solutions[0].read_text().strip()
+
+
 def ask(last: bool) -> str:
     choices = {"c": "continue", "a": "start again", "s": "show the solution", "n": "next scenario", "q": "quit"}
     if last:

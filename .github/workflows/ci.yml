@@ -24,7 +24,7 @@ jobs:
       with:
         fetch-depth: 0
         persist-credentials: false
-    - run: shellcheck dryrun tests/wrapper.sh engine/checks.sh
+    - run: shellcheck dryrun tests/wrapper.sh engine/checks.sh engine/tests/browser/run.sh
     - run: sh tests/wrapper.sh
     - run: ./dryrun unit
     - run: ./dryrun lint
@@ -68,15 +68,35 @@ jobs:
     - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       with:
         persist-credentials: false
+    - run: sudo sysctl -w fs.inotify.max_user_instances=512 # two clusters need more than the usual 128
     - run: ./dryrun unit --cluster engine/tests/cluster
     - if: failure()
       run: cat .kubedryrun/kind.log || true
+
+  # A whole exam in a real browser
+  browser:
+    needs: quick
+    if: needs.quick.outputs.engine == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+    - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      with:
+        persist-credentials: false
+    - run: sudo sysctl -w fs.inotify.max_user_instances=512
+    - run: engine/tests/browser/run.sh
+    - if: always()
+      uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+      with:
+        name: pictures of every page
+        path: .kubedryrun/pictures
+        include-hidden-files: true
 
   # The one check that a pull request needs. GitHub counts a skipped job as passed, so without this job
   # a pull request could be merged although "quick" failed and "prove" never ran.
   ok:
     if: always()
-    needs: [quick, prove, engine]
+    needs: [quick, prove, engine, browser]
     runs-on: ubuntu-latest
     steps:
     - run: exit 1

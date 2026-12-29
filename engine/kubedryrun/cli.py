@@ -7,7 +7,7 @@ from collections.abc import Callable
 from functools import partial
 from typing import NamedTuple
 
-from . import ROOT, Problem
+from . import ROOT, Problem, say
 
 
 class Command(NamedTuple):
@@ -82,7 +82,7 @@ def new(args):
     ("test --together [name...]", "prove that they work on one cluster at the same time, as in an exam"),
 )
 def test(args):
-    from . import hosts, prove
+    from . import hosts, prove, session
     from .exams import load_exam
     from .lint import lint
     from .scenarios import find
@@ -90,6 +90,7 @@ def test(args):
     at_once = "--together" in args
     args = [arg for arg in args if arg != "--together"]
     no_more("test", args, names=len(args))
+    session.protect()
     chosen = [find(name) for name in args] or every_scenario()
     found = lint([scenario.name for scenario in chosen] if args else [])
     print(*found, sep="\n", end="\n\n" if found else "")
@@ -153,27 +154,79 @@ def lint(args):
     ("try <name>", "solve it in a shell, and get it graded"),
     ("try --failed", "everything that you tried but did not solve"),
     ("try --skill <skill>", "everything on one official skill"),
+    ("try <name> --browser", "solve it on the exam page"),
 )
 def try_(args):
-    from . import practice
+    from . import practice, session
 
     skill = known_skill(take(args, "--skill"))
-    names = [arg for arg in args if arg != "--failed"]
+    names = [arg for arg in args if arg not in ("--failed", "--browser")]
     no_more("try", names, names=len(names))
+    session.protect()
     scenarios = practice.choose(names, "--failed" in args, skill)
-    if scenarios:
+    if scenarios and "--browser" in args:
+        from . import web
+
+        if len(scenarios) > 1:
+            raise Problem("The page shows one question at a time: ./dryrun try <name> --browser")
+        say(f"Preparing {scenarios[0].name} ...")
+        one = web.Practice(scenarios[0])
+        web.serve(web.Page(None, web.open_terminal([one.host]), practice=one))
+    elif scenarios:
         practice.practise(scenarios)
 
 
-@command(("reset <name>", "start one question again, for example while you work on it"))
+@command(
+    ("exam [<exam>]", "a timed exam in the browser, or go on with an unfinished one"),
+    ("exam --seed <number>", "the same number gives the same tasks, whatever you tried before"),
+    ("exam --discard", "throw an unfinished exam away"),
+)
+def exam(args):
+    from . import session, web
+    from .exams import all_exams
+
+    seed = take(args, "--seed")
+    if seed and not seed.isdecimal():
+        raise Problem(f"--seed needs a number, for example 7, and not '{seed}'")
+    keys = [arg for arg in args if arg != "--discard"]
+    no_more("exam", keys, names=1)
+    if "--discard" in args:
+        print("The exam was thrown away." if session.discard() else "There is no unfinished exam.")
+        return
+    known = all_exams()
+    if keys and keys[0] not in known:
+        raise Problem(f"There is no exam '{keys[0]}'. {closest(keys[0], known)}")
+
+    last = session.load()
+    if last and last.state != "done":
+        if seed or keys and keys[0] != last.exam.key:
+            session.protect()
+        say(f"Going on with your exam: {last.exam.title}")
+        last.connect()
+        for name in sorted(last.lost):
+            say(f"The cluster {name} was removed or replaced, so the work on it is gone.")
+    else:
+        if not keys and len(known) > 1:
+            raise Problem(f"Say which one: ./dryrun exam {' or '.join(known)}")
+        last = session.Session.new((keys or known)[0], int(seed) if seed else None)
+        say(f"Preparing {count(len(last.tasks), 'task')} for the exam {last.exam.title}.")
+        say("This takes a few minutes. The clock starts when everything is ready.")
+        last.start()
+    web.serve(web.Page(last, web.open_terminal(list(last.hosts.values()))))
+
+
+@command(("reset <name or number>", "start one question again, while you practise or during an exam"))
 def reset(args):
-    from . import grade, hosts, reset
+    from . import grade, hosts, reset, session
     from .exams import load_exam
     from .scenarios import find
 
     if not args:
-        raise Problem("Say which one: ./dryrun reset <name>")
+        raise Problem("Say which one: ./dryrun reset <name>, or the number of a task in your exam")
     no_more("reset", args, names=1)
+    unfinished = session.load()
+    if unfinished and unfinished.state != "done":
+        return reset_task(unfinished.tasks, args[0])
     scenario = find(args[0])
     exam = load_exam(scenario.exam)
     host = hosts.ensure(exam, exam.hosts[0])
@@ -185,7 +238,22 @@ def reset(args):
     if result.problem or result.points:
         passed = ", ".join(r.title for r in result.results if r.passed)
         raise Problem(result.problem or f"The start of {scenario.name} is wrong. These checks already pass: {passed}")
-    print(f"{scenario.name} starts again on {host.name}.")
+    print_reset(scenario.name, host.name, strays)
+
+
+def reset_task(tasks: list, wanted: str) -> None:
+    """During an exam, only the page may do it. It knows all tasks and saves what has happened."""
+    from . import web
+
+    found = [task for task in tasks if wanted in (str(task.number), task.scenario.name)]
+    if not found:
+        raise Problem(f"'{wanted}' is not in your exam. It has the tasks 1 to {len(tasks)}.")
+    strays = web.press(f"/reset/{found[0].number}")["strays"]
+    print_reset(f"Task {found[0].number}", found[0].host, strays)
+
+
+def print_reset(name: str, host: str, strays: list[str]) -> None:
+    print(f"{name} starts again on {host}.")
     if strays:
         print("These belong to no task, so they were not touched: " + ", ".join(strays))
 
@@ -209,9 +277,10 @@ def progress(args):
 
 @command(("down", "remove our clusters and containers"))
 def down(args):
-    from . import hosts
+    from . import hosts, session
 
     no_more("down", args)
+    session.protect()
     removed = hosts.remove_all()
     print(f"Removed {', '.join(removed)}" if removed else "There is nothing to remove.")
 

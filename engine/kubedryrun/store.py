@@ -11,7 +11,9 @@ STORE = ROOT / ".kubedryrun"
 def save(name: str, text: str) -> Path:
     path = STORE / name
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(text)
+    new = path.with_name(path.name + ".new")
+    new.write_text(text)
+    os.replace(new, path)  # in one step, so a crash leaves the old file or the new one, and nothing in between
     give_back(path)
     return path
 

@@ -3,7 +3,7 @@
 import re
 import shutil
 
-from kubedryrun import ROOT, cli, exams as exams_module
+from kubedryrun import ROOT, cli, exams as exams_module, store
 from kubedryrun.new import new
 from kubedryrun.scenarios import find
 
@@ -13,6 +13,7 @@ GUIDE = (ROOT / "docs/adding-a-scenario.md").read_text()
 def test_the_guide_works_word_for_word(host, tmp_path, monkeypatch, capsys):
     shutil.copytree(ROOT / "exams/ckad", tmp_path / "ckad")
     monkeypatch.setattr(exams_module, "EXAMS", tmp_path)
+    monkeypatch.setattr(store, "STORE", tmp_path / "store")  # an exam of your own must not stop this test
     monkeypatch.setattr("kubedryrun.hosts.ensure", lambda exam, name: host)
 
     folder = new(re.search(r"^\./dryrun new (\S+)$", GUIDE, re.M)[1])

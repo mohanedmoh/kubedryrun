@@ -153,6 +153,11 @@ class Host:
     def state(self) -> str | None:
         return docker("inspect", "-f", "{{.State.Status}}", self.container, check=False) or None
 
+    def identity(self) -> str | None:
+        """Which cluster this is. A new one with the same name is another one."""
+        done = self.run("kubectl get namespace kube-system -o jsonpath='{.metadata.uid}'", timeout=15)
+        return None if done.code else done.out.strip()
+
     def answers(self, within=120) -> bool:
         """Waits until the cluster and everything that belongs to it is ready. What learners made does not count."""
         script = f"""
@@ -194,8 +199,9 @@ def versions() -> dict[str, str]:
     return dict(line.split("=", 1) for line in read_lines(ROOT / "versions.env"))
 
 
-def node_tools() -> dict[str, str]:
-    return {key: value for key, value in versions().items() if key.startswith(("HELM", "YQ"))}
+def tools(*names: str) -> dict[str, str]:
+    """The versions and checksums of these tools."""
+    return {key: value for key, value in versions().items() if key.startswith(names)}
 
 
 def checksum(*parts: object) -> str:
@@ -210,11 +216,15 @@ def checksum(*parts: object) -> str:
 
 
 def node_image(exam: Exam) -> str:
-    folder = ROOT / "images/node"
-    settings = {"NODE_IMAGE": exam.node_image, **node_tools()}
-    image = f"kubedryrun-node:{checksum(folder, settings)}"
+    return build("node", {"NODE_IMAGE": exam.node_image, **tools("HELM", "YQ")}, "the cluster")
+
+
+def build(name: str, settings: dict[str, str], use: str) -> str:
+    """The image from images/<name>/. It is only built when something in it changed."""
+    folder = ROOT / "images" / name
+    image = f"{PREFIX}{name}:{checksum(folder, settings)}"
     if not docker("image", "inspect", "-f", "{{.Id}}", image, check=False):
-        say("Building the image for the cluster. This is only needed once per version.")
+        say(f"Building the image for {use}. This is only needed once per version.")
         arguments = [f"--build-arg={key}={value}" for key, value in settings.items()]
         docker("build", "-q", "-t", image, *arguments, str(folder))
     return image
@@ -224,7 +234,7 @@ def stamp(exam: Exam) -> str:
     """Changes with everything that goes into a cluster, so an old one is noticed."""
     folders = ROOT / "images/node", ROOT / "clusters" / exam.cluster
     code = PREPARE, PROBE, inspect.getsource(rebuild), inspect.getsource(snapshot)
-    return checksum(*folders, exam.node_image, node_tools(), *code)
+    return checksum(*folders, exam.node_image, tools("HELM", "YQ"), *code)
 
 
 # --- creating and removing clusters -----------------------------------------
@@ -242,6 +252,27 @@ def ensure(exam: Exam, name: str) -> Host:
     return rebuild(exam, host)
 
 
+def ensure_all(exam: Exam, names: list[str]) -> dict[str, Host]:
+    """Several clusters, made at the same time."""
+    node_image(exam)
+    if new := [name for name in names if not Host(name).state()]:
+        check_room(ROOM * len(new))
+    with ThreadPoolExecutor() as pool:
+        return dict(zip(names, pool.map(lambda name: ensure(exam, name), names)))
+
+
+def wake(name: str) -> Host | None:
+    """A cluster that is already there, with everything on it. It is never built again."""
+    host = Host(name)
+    state = host.state()
+    if state and state != "running":
+        say(f"Starting the cluster {name} again.")
+        docker("start", host.container)
+    if state:
+        host.answers()
+    return host if state else None
+
+
 def rebuild(exam: Exam, host: Host) -> Host:
     layout = ROOT / "clusters" / exam.cluster
     if not (layout / "kind.yaml").is_file():
@@ -251,7 +282,8 @@ def rebuild(exam: Exam, host: Host) -> Host:
     check_room(ROOM)
     say(f"Creating the cluster {host.name}. This takes about two minutes.")
     command = ["kind", "create", "cluster", "--name", host.cluster, "--image", image, "--config", "-"]
-    command += ["--kubeconfig", "/tmp/kubeconfig", "--wait", "180s"]
+    # A file per cluster: kind locks it, and two clusters may start at the same time
+    command += ["--kubeconfig", f"/tmp/{host.name}.kubeconfig", "--wait", "180s"]
     env = {**os.environ, "KIND_EXPERIMENTAL_DOCKER_NETWORK": NETWORK}
     config = (layout / "kind.yaml").read_text()
     done = subprocess.run(command, input=config, capture_output=True, text=True, env=env)

@@ -154,7 +154,7 @@ A check must stand on its own line, outside of `if`, loops and functions, becaus
 
 `./dryrun lint` checks most of these within a second.
 
-The namespace belongs to your scenario alone, and no other scenario may have a namespace whose name contains yours. If your scenario creates something outside its namespace, for example a ClusterRole, the name must start with the namespace: `kitchen-quota-reader`. For a custom resource definition, the group starts with it: `ovens.kitchen-quota.example.com`. This is how a single question can be reset during an exam.
+The namespace belongs to your scenario alone, and no other scenario may have a namespace whose name contains yours. If your scenario creates something outside its namespace, for example a ClusterRole, the name must start with the namespace: `kitchen-quota-reader`. For a custom resource definition, the group starts with it: `ovens.kitchen-quota.example.com`. This is how a single question can be reset during an exam. Only a `wrong-<name>.sh` may ignore this, because forgetting the namespace is a mistake worth testing.
 
 Hosts of an Ingress contain the namespace and end with `.localhost`, for example `kitchen-quota.localhost`. Node ports are between 30000 and 32767, and every port is used by one scenario only.
 

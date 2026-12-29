@@ -33,7 +33,7 @@ def prove(exam: Exam, host: Host, scenario: Scenario) -> Iterator[Step]:
             clear_host(host)
             start(host, scenario)
         done = host.run(f"set -e\n{file.read_text()}", user="candidate", timeout=120)
-        harm = damage(host, scenario)
+        harm = damage(host, scenario, strays=file in scenario.wrong)
         if harm:
             yield Step(False, file.name, harm)
         elif done.code:
@@ -106,14 +106,17 @@ def points(result: Grade) -> str:
     return f"{result.points} of {result.total} points"
 
 
-def damage(host: Host, scenario: Scenario) -> str:
-    """What a scenario did outside its own namespace, that would get in the way of other tasks in an exam."""
+def damage(host: Host, scenario: Scenario, strays=False) -> str:
+    """What a scenario did outside its own namespace, that would get in the way of other tasks in an exam.
+
+    With `strays`, new objects are allowed anywhere: learners forget the namespace, so a wrong answer may do it too.
+    """
     before, now = baseline(host), objects(host)
     after = checksums(now)
     for name, checksum in before.items():
         if after.get(name) != checksum:
             return f"changed an object of the cluster itself: {name}"
     for name, item in now.items():
-        if name not in before and not belongs(name, item, scenario.namespace, before):
+        if not strays and name not in before and not belongs(name, item, scenario.namespace, before):
             return f"{name} is outside the namespace, so its name must start with '{scenario.namespace}'"
     return ""

@@ -11,14 +11,15 @@ command -v docker >/dev/null 2>&1 || stop "kubedryrun needs Docker. Get it from 
 error=$(docker version 2>&1 >/dev/null) || stop "Docker does not answer. $error"
 
 # Only these commands work with clusters. The others get neither Docker nor a network.
-clusters=no
+clusters=no page=no
 case "${1:-}" in
   test | try | reset | exam | down) clusters=yes ;;
   unit) case " $* " in *" --cluster "*) clusters=yes ;; esac ;;
 esac
+case " $* " in " exam "* | " try "*" --browser "*) page=yes ;; esac
 
 if [ "$clusters" = yes ] && [ -n "$(docker ps -q --filter "name=^$engine\$")" ]; then
-  [ "$1" = reset ] || stop "Another kubedryrun is already running. Finish it first."
+  [ "$1" = reset ] || stop "Another kubedryrun is already running. Finish it first, or stop it: docker stop $engine"
   exec docker exec "$engine" python -m kubedryrun "$@"
 fi
 
@@ -48,6 +49,7 @@ if [ "$clusters" = yes ]; then
 else
   set -- --network none --user "$user" "$@"
 fi
+[ $page = no ] || set -- -p 127.0.0.1::8000 "$@" # any free port, and only for this machine
 if [ -t 0 ] && [ -t 1 ]; then
   set -- -it -e TERM "$@"
 fi
