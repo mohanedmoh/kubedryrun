@@ -1,0 +1,7 @@
+title: Build an image and hand it over as a file
+skills: [images]
+namespace: brewery
+minutes: 8
+docs:
+- https://kubernetes.io/docs/concepts/containers/images/
+- https://kubernetes.io/docs/tasks/configure-pod-container/security-context/
