@@ -34,6 +34,7 @@ check() {
   else
     reason=$(grep -v '^::failed::' <<<"$output" | tail -n 5)
     [[ -n $reason ]] || reason="this command failed: $(grep -m1 -oP '^::failed::\K.*' <<<"$output")"
+    reason=${reason/#'this command failed: "$@"'/this command failed: $*}
   fi
   printf '\n@@check\t%s\t%s\t%s\t%s\n' "$( ((status)) && echo failed || echo passed)" \
     "$points" "$(_encode "$title")" "$(_encode "$reason")"

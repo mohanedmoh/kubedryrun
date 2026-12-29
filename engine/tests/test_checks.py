@@ -173,6 +173,10 @@ def test_must_fail_needs_a_program_that_exists(run, code):
     )
 
 
+def test_a_silent_command_without_a_function_is_named(run):
+    assert one(run('check 1 "Saved" grep -q "two words" /dev/null')).reason == "this command failed: grep -q two words /dev/null"
+
+
 def test_an_untouched_cluster_is_checked_once_without_waiting(run):
     begin = time.monotonic()
     assert not one(run('WITHIN=9 check 1 "Later" false', wait=0)).passed
