@@ -1,0 +1,56 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: books-db
+spec:
+  selector:
+    app: books-db
+  ports:
+  - port: 6379
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: books-db
+spec:
+  replicas: 0
+  selector:
+    matchLabels:
+      app: books-db
+  template:
+    metadata:
+      labels:
+        app: books-db
+    spec:
+      containers:
+      - name: redis
+        image: redis:8-alpine
+        readinessProbe:
+          tcpSocket:
+            port: 6379
+          periodSeconds: 1
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: catalogue
+spec:
+  selector:
+    matchLabels:
+      app: catalogue
+  template:
+    metadata:
+      labels:
+        app: catalogue
+    spec:
+      terminationGracePeriodSeconds: 1
+      containers:
+      - name: catalogue
+        image: busybox:1.37
+        command:
+        - sh
+        - -c
+        - |
+          nc -z -w 2 books-db 6379 || { echo "fatal: no database"; exit 1; }
+          echo "the catalogue is open"
+          exec sleep infinity

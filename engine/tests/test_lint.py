@@ -38,6 +38,7 @@ def test_good_scenarios_have_no_findings(findings):
         (f"{BOIL}/check.sh", "f() {\n  ! true\n}\ncheck 1 'x' f\n", f"{BOIL}/check.sh:4: error: Bash ignores the result of a plain '!'"),
         (f"{BOIL}/check.sh", "sleep 5\n", f"{BOIL}/check.sh:3: error: no 'sleep': checks wait by themselves"),
         (f"{BOIL}/solution.sh", "sleep 5\n", f"{BOIL}/solution.sh:2: error: no 'sleep': "),
+        (f"{BOIL}/check.sh", "until kubectl top pod a; do sleep 1; done\n", f"{BOIL}/check.sh:3: error: no 'sleep': "),
         (f"{BOIL}/check.sh", "names=(a b)\ncheck 1 'x' echo \"${names[@]}\"\n", f"{BOIL}/check.sh:3: error: an array does not reach a check"),
         (f"{SERVE}/setup.yaml", "# image: nginx\n", f"{SERVE}/setup.yaml:10: error: the image 'nginx' is not in images.txt"),
         (f"{BOIL}/solution.sh", "kubectl run a --image=nginx:0.1\n", f"{BOIL}/solution.sh:2: error: the image 'nginx:0.1' is not in images.txt"),
@@ -111,6 +112,7 @@ def test_a_name_used_twice(findings, exams):
         (f"{BOIL}/check.sh", "f() { if ! true; then return 1; fi; }\ncheck 1 'x' f\n"),
         (f"{BOIL}/check.sh", "f() { must_fail kubectl exec a -- sleep 5; }\ncheck 1 'x' f\n"),
         (f"{BOIL}/setup.sh", "kubectl create deployment a --image=nginx:1.29-alpine -- sleep 3600\n"),
+        (f"{BOIL}/setup.sh", "until kubectl top pod a; do sleep 1; done\n"),
     ],
 )
 def test_what_is_allowed(findings, add, path, text):

@@ -4,7 +4,9 @@ Practice exams for the Certified Kubernetes Application Developer (CKAD), on you
 
 An exam opens in your browser: the question on the left, a terminal on the right, and a clock. At the end you get a score by the official weights and the reason for every lost point. You can also practise single questions, in the browser or in your own terminal.
 
-There are ten questions so far, so an exam has ten tasks and 75 minutes. With 16 questions it will have the full 16 tasks and two hours. [Yours](#add-a-question) could be the next one.
+There are 24 questions so far, at least one for every skill in the official curriculum. An exam takes 16 of them and starts with those that you have not tried, so a second exam repeats at least eight. [Yours](#add-a-question) could be the next one.
+
+![An exam: the question on the left, a terminal on the right, and the time that is left](docs/pictures/exam.png)
 
 ## Start
 
@@ -90,7 +92,7 @@ A question is a folder with a few small files. `./dryrun new` creates one that a
 
 ## Your machine
 
-Practising needs one cluster, with about 1 GB of memory and 3 GB of disk space. An exam needs two. It was tested on Linux only. macOS and Windows with WSL2 should work, because everything runs in Docker, but nobody has confirmed it yet. If you try it there, please tell us in an issue.
+Practising needs one cluster, with about 1 GB of memory and 3 GB of disk space. An exam needs two clusters, and about 2.5 GB of memory. It was tested on Linux only. macOS and Windows with WSL2 should work, because everything runs in Docker, but nobody has confirmed it yet. If you try it there, please tell us in an issue.
 
 kubedryrun leaves your `~/.kube/config`, your other clusters and your other containers alone. It does need control over Docker, and the clusters are privileged containers. [SECURITY.md](SECURITY.md) explains what that means.
 

@@ -1,0 +1,7 @@
+title: Start only when the database is there
+skills: [multi-container, services]
+namespace: library
+minutes: 7
+starts_broken: true
+docs:
+- https://kubernetes.io/docs/concepts/workloads/pods/init-containers/

@@ -1,0 +1,4 @@
+# How many Pods the shop has
+replicas: 1
+# What visitors read on the first page
+greeting: Welcome

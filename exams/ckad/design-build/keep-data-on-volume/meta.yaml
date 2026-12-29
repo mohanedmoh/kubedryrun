@@ -1,0 +1,7 @@
+title: Keep data when a Pod is replaced
+skills: [volumes]
+namespace: archive
+minutes: 6
+docs:
+- https://kubernetes.io/docs/concepts/storage/persistent-volumes/
+- https://kubernetes.io/docs/concepts/storage/volumes/

@@ -1,0 +1,7 @@
+title: Collect messages from many Pods
+skills: [logs]
+namespace: weather
+minutes: 5
+docs:
+- https://kubernetes.io/docs/reference/kubectl/quick-reference/
+- https://kubernetes.io/docs/concepts/cluster-administration/logging/

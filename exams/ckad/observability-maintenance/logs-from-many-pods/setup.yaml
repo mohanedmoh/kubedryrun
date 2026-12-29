@@ -1,0 +1,52 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: station
+spec:
+  replicas: 3
+  selector:
+    matchLabels:
+      app: station
+  template:
+    metadata:
+      labels:
+        app: station
+    spec:
+      terminationGracePeriodSeconds: 1
+      containers:
+      - name: station
+        image: busybox:1.37
+        command:
+        - sh
+        - -c
+        - |
+          echo "ERROR $HOSTNAME: the wind sensor is frozen"
+          for hour in $(seq 1 40); do echo "INFO $HOSTNAME: hour $hour, no rain"; done
+          exec sleep infinity
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: radar
+spec:
+  terminationGracePeriodSeconds: 1
+  containers:
+  - name: radar
+    image: busybox:1.37
+    command:
+    - sh
+    - -c
+    - |
+      if [ ! -e /state/started ]; then
+        touch /state/started
+        echo "fatal: the antenna is stuck at 47 degrees"
+        exit 1
+      fi
+      echo "the radar works"
+      exec sleep infinity
+    volumeMounts:
+    - name: state
+      mountPath: /state
+  volumes:
+  - name: state
+    emptyDir: {}

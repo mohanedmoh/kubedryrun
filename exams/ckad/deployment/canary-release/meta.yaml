@@ -1,0 +1,7 @@
+title: Try a new version with a part of the users
+skills: [strategies, services]
+namespace: metro
+minutes: 7
+docs:
+- https://kubernetes.io/docs/concepts/workloads/controllers/deployment/#canary-deployment
+- https://kubernetes.io/docs/concepts/workloads/management/#canary-deployments

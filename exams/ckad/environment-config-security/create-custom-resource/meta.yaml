@@ -1,0 +1,7 @@
+title: Use a resource that somebody has added to the cluster
+skills: [custom-resources]
+namespace: zoo
+minutes: 5
+docs:
+- https://kubernetes.io/docs/concepts/extend-kubernetes/api-extension/custom-resources/
+- https://kubernetes.io/docs/reference/kubectl/generated/kubectl_explain/

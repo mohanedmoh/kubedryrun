@@ -1,0 +1,5 @@
+title: One application, two environments
+skills: [kustomize]
+namespace: opera
+minutes: 8
+docs: [https://kubernetes.io/docs/tasks/manage-kubernetes-objects/kustomization/]
