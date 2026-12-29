@@ -1,0 +1,31 @@
+name: A check is wrong
+description: A right answer lost points, or a wrong answer got them
+labels: [wrong check]
+body:
+- type: input
+  id: scenario
+  attributes:
+    label: Scenario
+    placeholder: allow-frontend-only
+  validations:
+    required: true
+- type: textarea
+  id: answer
+  attributes:
+    label: Your answer
+    description: The commands or the YAML, so that others can repeat it. It can become a test for this scenario.
+    render: shell
+  validations:
+    required: true
+- type: textarea
+  id: result
+  attributes:
+    label: What the report said
+    render: text
+  validations:
+    required: true
+- type: textarea
+  id: why
+  attributes:
+    label: Why this is wrong
+    description: If the question can be read in more than one way, tell us how you read it.

@@ -1,0 +1,25 @@
+# Contributing
+
+New questions are the most useful thing you can add. [docs/adding-a-scenario.md](docs/adding-a-scenario.md) shows how, with an example to type along. `./dryrun list` shows the official skills that have no question yet.
+
+You can also help without writing one. If a check refuses a right answer, or accepts a wrong one, open an issue with your commands. That is a bug, and your commands can become a new test for that question.
+
+## Working on the engine
+
+The engine is the Python code in `engine/`. It runs in a container, so there is nothing to install.
+
+```sh
+./dryrun unit              # quick tests, about 10 seconds
+./dryrun unit --cluster    # also the tests that need a real cluster, about 10 minutes
+sh tests/wrapper.sh        # tests of the ./dryrun script itself
+```
+
+`docs/design.md` explains how the parts fit together and why they are built that way. The engine must not know anything about a particular exam. Everything that makes the CKAD the CKAD is in `exams/ckad/`, and the engine's own tests use a made-up exam about tea.
+
+Please write a test first, and keep a pull request to one topic.
+
+## Pull requests
+
+CI checks the format of every scenario, runs the tests, and proves the scenarios that your change affects on a real cluster. A pull request can only be merged when all of that passes.
+
+By contributing you agree that your work is published under the [Apache-2.0 licence](LICENSE).

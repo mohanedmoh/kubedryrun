@@ -4,6 +4,8 @@ kubedryrun is a practice exam for the CKAD that anyone can extend. One rule shap
 
 > A scenario is only merged when its checks fail on an untouched cluster and pass after its solution, on the Kubernetes version the real exam uses.
 
+The timed exam in the browser is still being built. Where this page describes the exam page, the score of a whole exam or the picking of tasks, it describes the plan. The rest works.
+
 ## Goals
 
 **For learners**
@@ -17,7 +19,7 @@ kubedryrun is a practice exam for the CKAD that anyone can extend. One rule shap
 - The same test runs on your machine and in CI, on a real cluster.
 
 **For the project**
-- A new exam is a new folder, not new code.
+- A new exam only needs a new folder.
 - Only original or compatibly licensed content. Never questions from a real exam or a paid course.
 - It keeps to itself: it does not touch `~/.kube/config`, your other clusters or your other containers.
 
@@ -35,7 +37,7 @@ your machine (needs only Docker)
 
 Adding and testing scenarios uses one cluster. An exam uses two, so solving a task on the wrong host fails, as it does in the real exam.
 
-Contributed scripts run inside the cluster's container, not directly on your machine. **That is not a safety wall:** kind nodes are privileged containers. Read a stranger's scenario before you run it, or let CI run it.
+Contributed scripts run inside the cluster's container. **That is not a safety wall,** because kind nodes are privileged containers. Read a stranger's scenario before you run it, or let CI run it.
 
 ## An exam
 
@@ -75,9 +77,11 @@ exams/ckad/services-networking/allow-frontend-only/
 
 `setup` and `check.sh` run with the scenario's namespace preset. Solutions run as the user `candidate` in the namespace `default`, exactly as a learner would type them. The solution shown to learners is `solution.sh` itself, so it cannot drift from what was tested.
 
-Anything a scenario creates outside its namespace carries the namespace name in its own name. That keeps two tasks of one exam apart, and lets one task be reset alone.
+The engine creates the namespace and the folder `/opt/course/<namespace>/` before the setup runs, and waits until Pods can be created there.
 
-**Checks test what happens, not how it was written.** A check that compares `matchLabels` would refuse a valid answer that uses `matchExpressions`. A check that tries the connection accepts both.
+The name of anything that a scenario creates outside its namespace starts with the namespace. That keeps two tasks of one exam apart, and lets one task be reset alone.
+
+Checks test what happens. A check that compares `matchLabels` would refuse a valid answer that uses `matchExpressions`. A check that tries the connection accepts both.
 
 ## The test
 
@@ -90,7 +94,9 @@ Anything a scenario creates outside its namespace carries the namespace name in 
 | Each `wrong*.sh` | At least one check fails |
 | Cleanup | Nothing is left, and no object of the original cluster was changed |
 
-Setup settles first: the engine waits until the Pods from `setup` are ready. Otherwise a check could "fail" only because a Pod was still starting.
+Setup settles first: the engine waits until the Pods from `setup` are ready. Otherwise a check could "fail" only because a Pod was still starting. A Pod without a probe must have run for three seconds, because Kubernetes calls it ready even in the moment before it crashes.
+
+`./dryrun test --together` puts all scenarios on one cluster at the same time, as in an exam, and resets them one after the other. The others must keep their points.
 
 ## Score
 
@@ -114,7 +120,7 @@ Resetting one task never rebuilds a cluster by itself, because other tasks live 
 
 ## Room for the CKA and CKS
 
-All three exams share the same setup: 2 hours, 15 to 20 tasks, `ssh` to a host per task. Exams and cluster layouts are folders. Scripts run on the host itself, not through the Kubernetes API, so checks can read files and services even when a cluster is broken.
+All three exams share the same setup: 2 hours, 15 to 20 tasks, `ssh` to a host per task. Exams and cluster layouts are folders. Scripts run on the host itself and do not need the Kubernetes API, so checks can read files and services even when a cluster is broken.
 
 | For | What it still needs | Known so far |
 |---|---|---|
@@ -140,12 +146,21 @@ Tried before any of the engine was written, on a Linux machine with 8 CPUs and 1
 | Reset of 24 objects of 21 kinds | 15 to 20 seconds |
 | inotify instances | About 50 per cluster, plus 2 per Pod |
 
-What this taught us:
+An exam needs a higher inotify limit than many Linux systems allow. The default is 128 for all containers together, and two empty clusters already use about 115. One cluster for testing scenarios fits.
 
-- **An exam needs a higher inotify limit than many Linux systems allow.** The default is 128 for all containers together. Two empty clusters already use about 115. One cluster for testing scenarios fits.
-- **A reset stops the workloads first, and only then deletes the namespace.** Deleting the namespace straight away took 49 seconds, because Kubernetes gives every Pod 30 seconds to stop.
-- **A reset never deletes a volume that the cluster made for a claim.** The cluster removes it itself. Doing it by hand leaves its folder behind.
-- **Files are copied into the node image without their permissions.** Otherwise they depend on the settings of whoever cloned the repository, and `sshd` refused every login.
+### Resets
+
+A reset stops the workloads first and deletes the namespace after that. Deleting the namespace straight away took 49 seconds, because Kubernetes gives every Pod 30 seconds to stop. Volumes that the cluster made for a claim are left to the cluster: when a reset deleted them itself, their folders stayed behind.
+
+The learner is the user 1000 on the node, and so are many programs in Pods. An early version of the reset stopped all processes of that user, and metrics-server with them. Now it only looks at the processes of the node itself.
+
+### Starting a stopped cluster
+
+After a restart, Kubernetes still shows the old state of its Deployments, so a cluster claims to be ready before it is. The engine asks metrics-server itself, because Kubernetes cannot even delete a namespace while that is down.
+
+### The node image
+
+Files are copied into the image without their permissions. Otherwise the permissions depend on the settings of whoever cloned the repository, and `sshd` refuses every login if they are too open.
 
 ## Decisions
 
