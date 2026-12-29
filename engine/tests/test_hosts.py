@@ -46,6 +46,23 @@ def test_too_few_inotify_instances_are_noticed_before_the_start(monkeypatch):
     hosts.check_room(12)
 
 
+def test_two_new_clusters_need_room_for_both(monkeypatch, exams):
+    monkeypatch.setattr(hosts, "node_image", lambda exam: "image")
+    monkeypatch.setattr(hosts, "ensure", lambda exam, name: pytest.fail("there is no room for it"))
+    monkeypatch.setattr(hosts, "free_inotify", lambda needed: min(needed, 100))
+    monkeypatch.setattr(hosts.Host, "state", lambda self: None)
+    with pytest.raises(Problem, match="needs 128 more inotify instances"):
+        hosts.ensure_all(load_exam("demo", exams), ["tea01", "tea02"])
+
+
+def test_a_cluster_that_is_there_needs_no_more_room(monkeypatch, exams):
+    monkeypatch.setattr(hosts, "node_image", lambda exam: "image")
+    monkeypatch.setattr(hosts, "ensure", lambda exam, name: hosts.Host(name))
+    monkeypatch.setattr(hosts, "free_inotify", lambda needed: min(needed, 70))
+    monkeypatch.setattr(hosts.Host, "state", lambda self: "running" if self.name == "tea01" else None)
+    assert set(hosts.ensure_all(load_exam("demo", exams), ["tea01", "tea02"])) == {"tea01", "tea02"}
+
+
 @pytest.mark.parametrize(
     "output, expected",
     [

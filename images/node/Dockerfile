@@ -49,6 +49,8 @@ RUN set -eu; \
     chmod 440 /etc/sudoers.d/candidate; \
     useradd --create-home --shell /bin/bash candidate; \
     cp /etc/skel/.bashrc /etc/skel/.vimrc /root/; \
+    rm -f /etc/update-motd.d/*; \
+    : > /etc/motd; \
     install -d -o candidate -g candidate /var/lib/candidate; \
     systemctl enable ssh.service; \
     systemctl disable podman.service podman.socket podman-auto-update.timer \
