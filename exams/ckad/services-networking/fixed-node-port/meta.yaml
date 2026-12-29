@@ -1,0 +1,5 @@
+title: Open a fixed port on every node
+skills: [services]
+namespace: ferry
+minutes: 5
+docs: [https://kubernetes.io/docs/concepts/services-networking/service/]
