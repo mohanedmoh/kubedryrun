@@ -7,7 +7,7 @@ from collections.abc import Callable, Iterable
 
 from . import Problem, say
 from .exams import Exam
-from .hosts import NEW_HOME, Host, rebuild
+from .hosts import NEW_HOME, Host, checksum, rebuild
 from .scenarios import Scenario
 from .snapshot import Name, baseline, checksums, differences, objects
 from .start import start
@@ -121,6 +121,22 @@ def belongs(name: Name, item: dict, space: str, before: dict[Name, str]) -> bool
     if (item.get("spec", {}).get("claimRef") or {}).get("namespace") == space:
         return True
     return bool(re.search(rf"(^|\.){re.escape(space)}([-.:]|$)", name.name))
+
+
+def footprints(host: Host, scenarios: Iterable[Scenario]) -> dict[str, str]:
+    """A checksum of everything that belongs to each scenario. It changes as soon as a learner does something."""
+    before, now = baseline(host), objects(host)
+    sums = checksums(now)
+    files = host.do("cd /opt/course; find . -type f -exec sha256sum {} +; find .").splitlines()
+    images = host.run("podman images --format '{{.Repository}}:{{.Tag}} {{.ID}}'", user="candidate").out.splitlines()
+    found = {}
+    for scenario in scenarios:
+        space = scenario.namespace
+        parts = [f"{name} {sums[name]}" for name, item in now.items() if belongs(name, item, space, before)]
+        parts += [line for line in files if re.search(rf"\./{space}(/|$)", line)]
+        parts += [line for line in images if re.search(rf"[/.]{space}[-/:.]", line)]
+        found[scenario.name] = checksum(sorted(parts))
+    return found
 
 
 def delete(host: Host, things: dict[Name, dict]) -> None:

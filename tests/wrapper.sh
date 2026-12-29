@@ -75,6 +75,16 @@ for c in test try reset exam down "unit --cluster"; do
   has "[/var/run/docker.sock:/var/run/docker.sock]" "$log"; has "[--name] [kubedryrun-engine]" "$log"; hasnt "[--user]" "$log"
 done
 
+test_that "only the page gets a port, and only this machine can reach it"
+dry -- exam
+has "[-p] [127.0.0.1::8000]" "$log"
+dry -- try some-task --browser
+has "[-p] [127.0.0.1::8000]" "$log"
+dry -- try some-task
+hasnt "[-p]" "$log"
+dry -- test
+hasnt "[-p]" "$log"
+
 test_that "without a terminal nothing can ask for input"
 dry -- test
 hasnt "[-it]" "$log"; hasnt "[-i]" "$log"; hasnt "[-t]" "$log"

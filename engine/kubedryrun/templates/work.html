@@ -1,0 +1,66 @@
+{% extends "base.html" %}
+{% block title %}{{ title }}{% endblock %}
+{% block body %}
+<body class="work">
+<script type="application/json" id="data">{{ data|tojson }}</script>
+<header>
+  {% if data.mode == "exam" %}
+  <nav class="ruler" aria-label="Tasks">
+    <div class="elapsed"></div>
+    {% for task in data.tasks %}<button type="button" data-open="{{ task.number }}">{{ task.number }}</button>{% endfor %}
+  </nav>
+  <p class="clock" role="timer"><span id="left"></span> left</p>
+  <button type="button" id="end">End exam</button>
+  {% else %}
+  <h1>{{ title }}</h1>
+  <p class="clock">about {{ data.minutes }} minutes</p>
+  {% if data.back %}<button type="button" id="leave">Back to the report</button>{% endif %}
+  {% endif %}
+</header>
+<p id="lost" class="banner" role="alert" hidden>The connection to kubedryrun is lost, and the clock has stopped. Start it again with <code>./dryrun exam</code> and open the new address.</p>
+<main>
+  <section class="task" aria-live="polite">
+    <div class="place">
+      <p>Solve it on <code id="ssh"></code></p>
+      {% if data.mode == "exam" %}
+      <div class="tools">
+        <button type="button" id="flag" aria-pressed="false">Flag</button>
+        <button type="button" id="reset">Start again</button>
+      </div>
+      {% endif %}
+    </div>
+    <article id="question"></article>
+    {% if data.mode == "exam" %}
+    <div class="steps">
+      <button type="button" id="previous">Previous task</button>
+      <button type="button" id="next">Next task</button>
+    </div>
+    {% else %}
+    <div class="steps">
+      <button type="button" id="check" class="main">Check</button>
+      <button type="button" id="again">Start again</button>
+      <button type="button" id="solution">Show solution</button>
+    </div>
+    <div id="result" role="status"></div>
+    {% endif %}
+    <footer>
+      <p>You may read:</p>
+      <ul>{% for name, link in docs %}<li><a href="{{ link }}" target="_blank" rel="noopener noreferrer">{{ name }}</a></li>{% endfor %}</ul>
+    </footer>
+  </section>
+  <div class="divider" role="separator" aria-orientation="vertical" aria-label="Width of the question" tabindex="0"></div>
+  <iframe src="/terminal/" title="Terminal" allow="clipboard-read; clipboard-write"></iframe>
+</main>
+<dialog id="ask">
+  <form method="dialog">
+    <h2></h2>
+    <p></p>
+    <div class="steps">
+      <button value="yes" class="main"></button>
+      <button value="no" autofocus></button>
+    </div>
+  </form>
+</dialog>
+<script src="/static/page.js"></script>
+</body>
+{% endblock %}

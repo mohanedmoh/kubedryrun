@@ -45,6 +45,11 @@ def save(scenario: Scenario, grade: Grade, *, run, mode, seconds, attempted=True
     store.append(FILE, json.dumps(line))
 
 
+def save_exam(run: str, score: float, pass_mark: int, not_graded: int) -> None:
+    line = {"v": 1, "type": "exam", "run": run, "score": score, "pass_mark": pass_mark, "not_graded": not_graded}
+    store.append(FILE, json.dumps(line))
+
+
 def fingerprint(scenario: Scenario) -> str:
     """Changes with everything that makes a task a different one. A corrected link to the docs does not."""
     total = hashlib.sha256(scenario.namespace.encode())
