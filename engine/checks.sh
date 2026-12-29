@@ -79,7 +79,8 @@ must_fail() {
     [[ $word != exec ]] || in_pod=yes
   done
   if [[ $in_pod == yes ]]; then
-    [[ $output != *"command terminated with exit code"* ]] || return 0
+    # 126 and 127 come from the shell in the Pod: the program is not there
+    ! grep -E 'command terminated with exit code' <<<"$output" | grep -qvE 'code 12[67]$' || return 0
   else
     grep -qE 'connection to the server|Unable to connect|handshake|i/o timeout' <<<"$output" || return 0
   fi

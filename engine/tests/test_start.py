@@ -42,6 +42,7 @@ NO_NODE = {"kind": "Pod", "metadata": {"name": "cup"}, "status": {"phase": "Pend
         (deployment(observedGeneration=1, replicas=2, updatedReplicas=2, readyReplicas=2), False, "Deployment web is not ready"),
         (deployment(observedGeneration=2, replicas=2, updatedReplicas=2, readyReplicas=1), False, "Deployment web is not ready"),
         (deployment(observedGeneration=2, replicas=2, updatedReplicas=2), True, None),
+        (deployment(observedGeneration=2, replicas=3, updatedReplicas=1), True, None),  # an update that is stuck
         (deployment(observedGeneration=2), True, "Deployment web is still starting"),
         (deployment(observedGeneration=2, conditions=[{"type": "ReplicaFailure", "status": "True"}]), True, None),
     ],

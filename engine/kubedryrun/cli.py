@@ -49,6 +49,14 @@ def take(args: list[str], option: str) -> str | None:
     return args.pop(place)
 
 
+def no_more(command: str, args: list[str], names=0) -> None:
+    """Refuses what a command does not know. Without this it would be ignored silently."""
+    unknown = [arg for arg in args if arg.startswith("-")] or args[names:]
+    if unknown:
+        usage = "\n".join(f"  ./dryrun {usage}" for usage, _ in COMMANDS[command].usage)
+        raise Problem(f"I do not know what to do with '{unknown[0]}'. This works:\n{usage}")
+
+
 def known_skill(skill: str | None) -> str | None:
     from .exams import all_exams, load_exam
 
@@ -62,6 +70,7 @@ def known_skill(skill: str | None) -> str | None:
 def new(args):
     from .new import new
 
+    no_more("new", args, names=1)
     folder = new(args[0] if args else "").relative_to(ROOT, walk_up=True)
     print(f"Created {folder}. It already works:\n")
     print(f"  ./dryrun test {folder.name}\n")
@@ -80,6 +89,7 @@ def test(args):
 
     at_once = "--together" in args
     args = [arg for arg in args if arg != "--together"]
+    no_more("test", args, names=len(args))
     chosen = [find(name) for name in args] or every_scenario()
     found = lint([scenario.name for scenario in chosen] if args else [])
     print(*found, sep="\n", end="\n\n" if found else "")
@@ -128,6 +138,7 @@ def lint(args):
     from .lint import lint
     from .scenarios import find
 
+    no_more("lint", args, names=len(args))
     names = [find(name).name for name in args]
     found = lint(names)
     for finding in found:
@@ -147,7 +158,9 @@ def try_(args):
     from . import practice
 
     skill = known_skill(take(args, "--skill"))
-    scenarios = practice.choose([a for a in args if a != "--failed"], "--failed" in args, skill)
+    names = [arg for arg in args if arg != "--failed"]
+    no_more("try", names, names=len(names))
+    scenarios = practice.choose(names, "--failed" in args, skill)
     if scenarios:
         practice.practise(scenarios)
 
@@ -160,6 +173,7 @@ def reset(args):
 
     if not args:
         raise Problem("Say which one: ./dryrun reset <name>")
+    no_more("reset", args, names=1)
     scenario = find(args[0])
     exam = load_exam(scenario.exam)
     host = hosts.ensure(exam, exam.hosts[0])
@@ -180,13 +194,16 @@ def reset(args):
 def list_(args):
     from . import progress
 
-    print(progress.overview(known_skill(take(args, "--skill"))))
+    skill = known_skill(take(args, "--skill"))
+    no_more("list", args)
+    print(progress.overview(skill))
 
 
 @command(("progress", "what is solved so far, and which skills are weakest"))
 def progress(args):
     from . import progress
 
+    no_more("progress", args)
     print(progress.summary())
 
 
@@ -194,6 +211,7 @@ def progress(args):
 def down(args):
     from . import hosts
 
+    no_more("down", args)
     removed = hosts.remove_all()
     print(f"Removed {', '.join(removed)}" if removed else "There is nothing to remove.")
 

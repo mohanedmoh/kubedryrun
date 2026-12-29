@@ -74,6 +74,21 @@ def test_test_needs_no_cluster_to_find_simple_mistakes(proven, exams, capsys, mo
     assert "solution.sh:1: error: no 'sleep'" in capsys.readouterr().out
 
 
+@pytest.mark.parametrize(
+    "words",
+    ["list --skill=heat", "list boil-water", "progress now", "down boil-water", "reset boil-water serve-tea",
+     "new demo/kettle/a demo/kettle/b", "try boil-water --skil heat", "test --togehter", "lint --all"],
+)  # fmt: skip
+def test_what_a_command_does_not_know_is_refused(words, proven, capsys, monkeypatch):
+    monkeypatch.setattr("kubedryrun.hosts.remove_all", lambda: pytest.fail("nothing may be removed"))
+    monkeypatch.setattr("kubedryrun.practice.practise", lambda _: pytest.fail("nothing may start"))
+    name, *args = words.split()
+    assert cli.main([name, *args]) == 1
+    err = capsys.readouterr().err
+    unknown = next(a for a in reversed(args) if a not in ("heat",))
+    assert unknown in err and f"./dryrun {name}" in err
+
+
 def test_affected_tells_ci_what_to_test(exams, monkeypatch, capsys):
     monkeypatch.setattr(exams_module, "EXAMS", exams)
     assert cli.main(["affected", "exams/demo/kettle/boil-water/check.sh", "docs/design.md"]) == 0

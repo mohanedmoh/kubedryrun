@@ -98,14 +98,14 @@ def waits_for(item: dict, broken: bool) -> str | None:
         return None if begun or conditions.get("PodScheduled") == "False" else f"{what} is still starting"
 
     if item["kind"] == "DaemonSet":
-        wanted, there = status.get("desiredNumberScheduled"), status.get("currentNumberScheduled")
+        wanted, there = status.get("desiredNumberScheduled", 0), status.get("currentNumberScheduled", 0)
         ready = status.get("numberReady")
     else:
         wanted, there = item["spec"].get("replicas", 1), status.get("replicas", 0)
         ready = min(status.get("readyReplicas", 0), status.get("updatedReplicas", 0))
     seen = status.get("observedGeneration") == item["metadata"]["generation"]
     if broken:
-        begun = seen and (there == wanted or conditions.get("ReplicaFailure") == "True")
+        begun = seen and (there >= wanted or conditions.get("ReplicaFailure") == "True")
         return None if begun else f"{what} is still starting"
     return None if seen and there == ready == wanted else f"{what} is not ready"
 

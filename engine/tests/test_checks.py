@@ -163,6 +163,16 @@ def test_must_fail_accepts_what_a_blocked_program_says(run):
     assert one(run('check 1 "Blocked" must_fail kubectl exec other -- client api', kubectl=says)).passed
 
 
+@pytest.mark.parametrize("code", [126, 127])
+def test_must_fail_needs_a_program_that_exists(run, code):
+    says = f"echo 'sh: curl: not found'; echo 'command terminated with exit code {code}' >&2; exit {code}"
+    result = one(run('check 1 "Blocked" must_fail kubectl exec other -- sh -c "curl api"', kubectl=says))
+    assert (result.passed, result.reason) == (
+        False,
+        f"could not be tested: command terminated with exit code {code}",
+    )
+
+
 def test_an_untouched_cluster_is_checked_once_without_waiting(run):
     begin = time.monotonic()
     assert not one(run('WITHIN=9 check 1 "Later" false', wait=0)).passed

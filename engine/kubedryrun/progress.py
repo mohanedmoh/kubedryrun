@@ -100,13 +100,13 @@ def overview(skill: str | None = None) -> str:
         for domain in exam.domains.values():
             mine = [s for s in shown if s.domain == domain.key]
             covered = {name for s in scenarios for name in s.skills}
-            missing = [f"{key} ({text})" for key, text in domain.skills.items() if key not in covered]
-            if skill and not mine:
+            wanted = {key: text for key, text in domain.skills.items() if key == skill or not skill}
+            missing = [f"{key} ({text})" for key, text in wanted.items() if key not in covered]
+            if not mine and not missing:
                 continue
             lines.append(f"\n{domain.title} ({domain.weight}%)")
             lines += [f"  {s.name:<{width}}  {s.title:<{titles}}  {standing(s, found)}" for s in mine]
-            if not skill:
-                lines += [f"  No scenario yet: {text}" for text in missing]
+            lines += [f"  No scenario yet: {text}" for text in missing]
     return "\n".join(lines).strip("\n")
 
 
@@ -134,7 +134,7 @@ def summary() -> str:
         if weakest:
             lines += ["", "Weakest skills, by the points of your last attempts:"]
         for share, skill in weakest[:5]:
-            names = ", ".join(name for _, name in shares[skill])
+            names = " ".join(name for _, name in shares[skill])
             lines.append(f"  {skill}  {share:.0%}  ./dryrun try {names}")
         parts.append("\n".join(lines))
     return "\n\n".join(parts)

@@ -38,3 +38,16 @@ def test_a_volume_belongs_to_the_scenario_of_its_claim():
     volume = Name("", "PersistentVolume", "", "pvc-1")
     assert reset.belongs(volume, {"spec": {"claimRef": {"namespace": "tea"}}}, "tea", ORIGINAL)
     assert not reset.belongs(volume, {"spec": {"claimRef": {"namespace": "cups"}}}, "tea", ORIGINAL)
+
+
+def test_strange_names_stay_names():
+    """Roles may have almost any character in their name."""
+    scripts = []
+
+    class FakeHost:
+        def run(self, script, **options):
+            scripts.append(script)
+
+    role = Name("rbac.authorization.k8s.io", "ClusterRole", "", "tea; touch /x")
+    reset.delete(FakeHost(), {role: {"metadata": {}}})
+    assert "ClusterRole.rbac.authorization.k8s.io 'tea; touch /x' " in scripts[0]

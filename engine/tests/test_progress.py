@@ -5,6 +5,7 @@ import pytest
 from kubedryrun import cli, exams as exams_module, progress, store
 from kubedryrun.exams import load_exam
 from kubedryrun.grade import Grade, Result
+from kubedryrun.practice import choose
 from kubedryrun.scenarios import find
 
 
@@ -106,6 +107,16 @@ def test_progress_counts_and_names_the_weakest_skills(results, capsys):
     assert "pouring" not in weakest
 
 
+def test_progress_prints_a_command_that_works(results, exams, capsys):
+    meta = exams / "demo/kettle/pour-water/meta.yaml"
+    meta.write_text(meta.read_text().replace("[pouring]", "[heating]"))
+    save("boil-water", 1)
+    save("pour-water", 1)
+    assert cli.main(["progress"]) == 0
+    names = capsys.readouterr().out.split("./dryrun try ")[1].split()
+    assert [s.name for s in choose(names, False, None)] == ["boil-water", "pour-water"]
+
+
 def test_what_failed_is_what_was_tried_but_not_solved(results):
     save("boil-water", 1)
     save("pour-water", 4, help=True)
@@ -113,3 +124,10 @@ def test_what_failed_is_what_was_tried_but_not_solved(results):
     assert [s.name for s in progress.unsolved(exam)] == ["boil-water", "pour-water"]
     save("boil-water", 4)
     assert [s.name for s in progress.unsolved(exam)] == ["pour-water"]
+
+
+def test_a_skill_without_a_scenario_says_so(results, exams, capsys):
+    exam_file = exams / "demo/exam.yaml"
+    exam_file.write_text(exam_file.read_text().replace("      serving: Serve", "      washing: Wash the cups\n      serving: Serve"))
+    assert cli.main(["list", "--skill", "washing"]) == 0
+    assert "No scenario yet: washing (Wash the cups)" in capsys.readouterr().out

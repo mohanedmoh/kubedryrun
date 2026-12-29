@@ -135,7 +135,7 @@ def delete(host: Host, things: dict[Name, dict]) -> None:
             continue
         groups.setdefault((name.type, name.namespace), []).append(name.name)
     lines = [
-        f"kubectl delete {type} {' '.join(names)} {f'-n {space}' if space else ''} --ignore-not-found --wait=false &"
+        f"kubectl delete {type} {shlex.join(names)} {f'-n {space}' if space else ''} --ignore-not-found --wait=false &"
         for (type, space), names in groups.items()
     ]
     if things:
@@ -156,4 +156,4 @@ def unblock(host: Host, space: str, things: dict[Name, dict]) -> None:
     host.answers(within=PATIENCE)
     clear = """--type=merge -p '{"metadata":{"finalizers":null}}'"""
     blocked = [n for n, item in things.items() if n.namespace == space and item["metadata"].get("finalizers")]
-    host.run("\n".join(f"kubectl -n {space} patch {name.type} {name.name} {clear}" for name in blocked))
+    host.run("\n".join(f"kubectl -n {space} patch {name.type} {shlex.quote(name.name)} {clear}" for name in blocked))
