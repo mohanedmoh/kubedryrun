@@ -4,7 +4,7 @@ Practice exams for the Certified Kubernetes Application Developer (CKAD), on you
 
 An exam opens in your browser: the question on the left, a terminal on the right, and a clock. At the end you get a score by the official weights and the reason for every lost point. You can also practise single questions, in the browser or in your own terminal.
 
-There are ten questions so far, so an exam has ten tasks and 75 minutes. With 16 questions it will have the full 16 tasks and two hours. [Yours](#add-a-question) could be the next one.
+There are 24 questions so far, at least one for every skill in the official curriculum. An exam takes 16 of them and starts with those that you have not tried, so a second exam repeats at least eight. [Yours](#add-a-question) could be the next one.
 
 ## Start
 
