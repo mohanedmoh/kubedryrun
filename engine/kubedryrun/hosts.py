@@ -19,6 +19,7 @@ from .store import save
 PREFIX = "kubedryrun-"
 ENGINE = "kubedryrun-engine"
 NETWORK = "kubedryrun"
+LOCK = ROOT / "images.lock"  # the digests of the ready-made images
 NOTES = "/etc/kubedryrun"  # what the engine remembers about a host is kept on the host
 ADMIN = "/etc/kubernetes/admin.conf"
 ROOM = 64  # inotify instances for one cluster with a few Pods
@@ -220,13 +221,20 @@ def node_image(exam: Exam) -> str:
 
 
 def build(name: str, settings: dict[str, str], use: str) -> str:
-    """The image from images/<name>/. It is only built when something in it changed."""
+    """The image from images/<name>/. Its name changes with everything in it.
+
+    Only an image with a digest in images.lock is downloaded, so nobody can put another one in its place."""
     folder = ROOT / "images" / name
     image = f"{PREFIX}{name}:{checksum(folder, settings)}"
     if not docker("image", "inspect", "-f", "{{.Id}}", image, check=False):
-        say(f"Building the image for {use}. This is only needed once per version.")
-        arguments = [f"--build-arg={key}={value}" for key, value in settings.items()]
-        docker("build", "-q", "-t", image, *arguments, str(folder))
+        say(f"Preparing the image for {use}. This is only needed once per version.")
+        recorded = dict(line.split() for line in read_lines(LOCK))
+        ready = f"{versions()['REGISTRY']}/{PREFIX}{name}@{recorded.get(image)}"
+        if image in recorded and docker("pull", "-q", ready, check=False):
+            docker("tag", ready, image)
+        else:
+            arguments = [f"--build-arg={key}={value}" for key, value in settings.items()]
+            docker("build", "-q", "-t", image, *arguments, str(folder))
     return image
 
 

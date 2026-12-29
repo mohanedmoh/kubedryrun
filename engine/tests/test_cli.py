@@ -17,7 +17,7 @@ def test_without_a_command_all_commands_are_listed(capsys):
 def test_the_readme_lists_the_commands_as_they_are():
     shown = re.search(r"## Commands\n\n```\n(.*?)```", (ROOT / "README.md").read_text(), re.S)[1].splitlines()
     rows = {re.sub(" +", " ", row) for row in cli.overview().splitlines()}
-    for_learners = {row for row in rows if not row.startswith(("./dryrun affected", "./dryrun unit"))}
+    for_learners = {row for row in rows if not row.startswith(("./dryrun affected", "./dryrun images", "./dryrun unit"))}
     assert {re.sub(" +", " ", row) for row in shown} == for_learners
 
 
@@ -190,3 +190,11 @@ def test_test_can_run_all_scenarios_at_once(proven, monkeypatch, capsys):
     monkeypatch.setattr("kubedryrun.prove.together", together)
     assert cli.main(["test", "--together"]) == 0
     assert "all solutions                   3 scenarios on tea01" in capsys.readouterr().out
+
+
+def test_images_prepares_all_of_them(monkeypatch, exams, capsys):
+    monkeypatch.setattr(exams_module, "EXAMS", exams)
+    for user in ("hosts", "terminal"):
+        monkeypatch.setattr(f"kubedryrun.{user}.build", lambda name, settings, use: f"kubedryrun-{name}:1")
+    assert cli.main(["images"]) == 0
+    assert capsys.readouterr().out.split() == ["kubedryrun-node:1", "kubedryrun-base:1"]

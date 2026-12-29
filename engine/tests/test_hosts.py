@@ -73,3 +73,30 @@ def test_a_cluster_that_is_there_needs_no_more_room(monkeypatch, exams):
 )
 def test_a_failed_start_names_the_likely_cause(output, expected):
     assert expected in hosts.explain(output)
+
+
+@pytest.mark.parametrize(
+    "there, recorded, ready, wanted",
+    [
+        (True, True, True, []),
+        (False, True, True, ["pull"]),
+        (False, True, False, ["pull", "build"]),
+        (False, False, True, ["build"]),  # nobody has looked at what the registry has
+    ],
+)
+def test_only_a_recorded_image_is_downloaded(monkeypatch, tmp_path, there, recorded, ready, wanted):
+    asked = []
+
+    def docker(command, *more, check=True):
+        asked.append((command, *more))
+        return "yes" if {"image": there, "pull": ready}.get(command, True) else ""
+
+    monkeypatch.setattr(hosts, "docker", docker)
+    monkeypatch.setattr(hosts, "LOCK", tmp_path / "images.lock")
+    name = f"kubedryrun-base:{hosts.checksum(ROOT / 'images/base', {'TTYD': '1'})}"
+    hosts.LOCK.write_text(f"# image and digest\n{name if recorded else 'kubedryrun-base:other'} sha256:0123\n")
+    assert hosts.build("base", {"TTYD": "1"}, "the terminal") == name
+    assert [command for command, *_ in asked if command in ("pull", "build")] == wanted
+    if wanted == ["pull"]:
+        exact = f"{hosts.versions()['REGISTRY']}/kubedryrun-base@sha256:0123"
+        assert ("pull", "-q", exact) in asked and ("tag", exact, name) in asked

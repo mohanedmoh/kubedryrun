@@ -19,6 +19,8 @@ engine/tests/browser/run.sh  # a whole exam in a real browser, with pictures of 
 
 Please write a test first, and keep a pull request to one topic.
 
+After a change to `images/`, `versions.env` or a node image, your machine builds the new images itself. Once the change is on `main`, the workflow `images` publishes them and lists their digests in its summary. Copy those lines into `images.lock` in a second pull request, and everybody else can download them.
+
 ## Pull requests
 
 CI checks the format of every scenario, runs the tests, and proves the scenarios that your change affects on a real cluster. A pull request can only be merged when all of that passes.

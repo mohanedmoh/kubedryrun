@@ -1,0 +1,2 @@
+# The images that ./dryrun may download, with the digest of their content. Everything else is built on your machine.
+# .github/workflows/images.yml publishes new ones from main and prints the lines for this file.

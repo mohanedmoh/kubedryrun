@@ -13,7 +13,7 @@ error=$(docker version 2>&1 >/dev/null) || stop "Docker does not answer. $error"
 # Only these commands work with clusters. The others get neither Docker nor a network.
 clusters=no page=no
 case "${1:-}" in
-  test | try | reset | exam | down) clusters=yes ;;
+  test | try | reset | exam | down | images) clusters=yes ;;
   unit) case " $* " in *" --cluster "*) clusters=yes ;; esac ;;
 esac
 case " $* " in " exam "* | " try "*" --browser "*) page=yes ;; esac
@@ -26,9 +26,15 @@ fi
 image=$engine:$(cat "$repo/versions.env" "$repo"/images/engine/* | cksum | cut -d ' ' -f 1)
 if ! docker image inspect "$image" >/dev/null 2>&1; then
   echo "Preparing kubedryrun. This is only needed once per version." >&2
-  # shellcheck disable=SC2046 # one word per version, on purpose
-  docker build -q -t "$image" $(sed -n 's/^[A-Z0-9_]*=/--build-arg &/p' "$repo/versions.env") "$repo/images/engine" >/dev/null ||
-    stop "The engine image could not be built. The reason is above."
+  digest=$(sed -n "s/^$image //p" "$repo/images.lock")
+  ready=$(sed -n 's/^REGISTRY=//p' "$repo/versions.env")/$engine@$digest
+  if [ -n "$digest" ] && docker pull -q "$ready" >/dev/null 2>&1; then
+    docker tag "$ready" "$image"
+  else
+    # shellcheck disable=SC2046 # one word per version, on purpose
+    docker build -q -t "$image" $(sed -n 's/^[A-Z0-9_]*=/--build-arg &/p' "$repo/versions.env") "$repo/images/engine" >/dev/null ||
+      stop "The engine image could not be built. The reason is above."
+  fi
 fi
 
 # With rootless Docker, root in the container is you on this machine.

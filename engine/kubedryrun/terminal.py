@@ -16,7 +16,7 @@ SHELL = ["dtach", "-A", "/tmp/shell", "-z", "-r", "ctrl_l", "bash", "-l"]
 
 def open_terminal(hosts: list[Host]) -> str:
     """Starts base and lets it log in to the hosts. Returns the address of its terminal, as the engine sees it."""
-    image = build("base", tools("TTYD"), "the terminal")
+    image = base_image()
     close_terminal()
     secret = secrets.token_urlsafe(32)  # the clusters are in this network too, and must not type into the shell
     server = ["ttyd", "--port", PORT, "--writable", "--base-path", f"/{secret}"]
@@ -29,6 +29,10 @@ def open_terminal(hosts: list[Host]) -> str:
     for host in hosts:
         let_in(host)
     return f"http://{BASE}:{PORT}/{secret}/"
+
+
+def base_image() -> str:
+    return build("base", tools("TTYD"), "the terminal")
 
 
 def let_in(host: Host) -> None:
