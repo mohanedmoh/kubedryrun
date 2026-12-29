@@ -1,0 +1,7 @@
+title: Bring an old manifest up to date
+skills: [api-deprecations, ingress]
+namespace: marina
+minutes: 8
+docs:
+- https://kubernetes.io/docs/reference/using-api/deprecation-guide/
+- https://kubernetes.io/docs/concepts/services-networking/ingress/
