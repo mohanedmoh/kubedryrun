@@ -57,6 +57,7 @@ def world(tmp_path, monkeypatch, exams):
     monkeypatch.setattr(store, "STORE", tmp_path / "store")
     monkeypatch.setattr(exams_module, "EXAMS", exams)
     done = []
+    monkeypatch.setattr(session, "room_for_own", lambda exam: len(exam.own_hosts))
     monkeypatch.setattr(session, "ensure_all", lambda exam, names: {name: FakeHost(name) for name in names})
     monkeypatch.setattr(session, "reset_host", lambda exam, host: done.append(("reset", host.name)))
     monkeypatch.setattr(session, "start", lambda host, scenario: done.append(("start", host.name, scenario.name)))

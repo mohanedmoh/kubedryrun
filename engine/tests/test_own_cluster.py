@@ -5,7 +5,7 @@ from dataclasses import replace
 import pytest
 
 from fakes import FakeHost
-from kubedryrun import Problem, cli, exams as exams_module, reset, session, start
+from kubedryrun import Problem, cli, exams as exams_module, hosts, reset, session, start
 from kubedryrun.exams import load_exam
 from kubedryrun.grade import Grade, Result
 from kubedryrun.lint import lint
@@ -111,6 +111,47 @@ def test_with_less_room_there_are_fewer_broken_clusters():
     exam = tea(a=50, b=50)
     tasks = pick(replace(exam, own_hosts=["own-one"]), some("a", 6) + broken("b", 6), {}, 1, 8)
     assert [task.host for task in tasks if task.scenario.own_cluster] == ["own-one"]
+
+
+# --- the machine may be too small ---
+
+
+@pytest.mark.parametrize(
+    "free, running, expected",
+    [
+        (9000, [], 2),
+        (4400, [], 2),
+        (4399, [], 1),  # 2 x 1300 for the shared ones, 2 x 900 for the others
+        (2700, [], 0),
+        (900, [], 0),
+        (900, ["tea01", "tea02", "tea03"], 2),  # what runs already has its memory
+        (100, ["tea01", "tea02", "tea03", "tea04"], 2),
+    ],
+)
+def test_the_free_memory_decides_how_many_there_are(own, monkeypatch, free, running, expected):
+    monkeypatch.setattr(hosts, "free_memory", lambda: free)
+    monkeypatch.setattr(hosts.Host, "state", lambda self: "running" if self.name in running else None)
+    assert hosts.room_for_own(load_exam("demo", own)) == expected
+
+
+def test_the_free_memory_is_known():
+    assert 100 < hosts.free_memory() < 10_000_000
+
+
+def test_a_small_machine_gets_an_exam_with_fewer_of_them(world, own, clock, monkeypatch, capsys):
+    monkeypatch.setattr(session, "room_for_own", lambda exam: 0)
+    small = Session.new("demo", seed=1, clock=clock)
+    assert "boil-water" not in {task.scenario.name for task in small.tasks} and len(small.tasks) == 2
+    assert "This machine has memory for 0 of 2 clusters that a task may break" in capsys.readouterr().err
+    assert small.exam.own_hosts == ["tea03", "tea04"]
+
+
+def test_an_own_cluster_needs_more_inotify_instances(own, monkeypatch):
+    monkeypatch.setattr(hosts, "node_image", lambda exam: "image")
+    monkeypatch.setattr(hosts, "free_inotify", lambda needed: 100)
+    monkeypatch.setattr(hosts.Host, "state", lambda self: None)
+    with pytest.raises(Problem, match="needs 160 more inotify instances"):
+        hosts.ensure_all(load_exam("demo", own), ["tea01", "tea03"])
 
 
 # --- resetting it ---

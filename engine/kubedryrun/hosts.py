@@ -23,6 +23,8 @@ LOCK = ROOT / "images.lock"  # the digests of the ready-made images
 NOTES = "/etc/kubedryrun"  # what the engine remembers about a host is kept on the host
 ADMIN = "/etc/kubernetes/admin.conf"
 ROOM = 64  # inotify instances for one cluster with a few Pods
+ROOM_WITH_WORKER = 96
+SHARED, OWN = 1300, 900  # MB of memory for a cluster with many tasks, and for one with a single task
 
 MORE_INOTIFY = (
     "Raise the limit until the next restart of this machine with:\n"
@@ -305,7 +307,7 @@ def ensure_all(exam: Exam, names: list[str]) -> dict[str, Host]:
     """Several clusters, made at the same time."""
     node_image(exam)
     if new := [name for name in names if not Host(name).state()]:
-        check_room(ROOM * len(new))
+        check_room(sum(room(exam, name) for name in new))
     with ThreadPoolExecutor() as pool:
         return dict(zip(names, pool.map(lambda name: ensure(exam, name), names)))
 
@@ -327,7 +329,7 @@ def rebuild(exam: Exam, host: Host) -> Host:
         raise Problem(f"There is no cluster layout '{layout.name}' in clusters/", exam.path / "exam.yaml")
     image = node_image(exam)
     remove(*host.nodes)
-    check_room(ROOM)
+    check_room(room(exam, host.name))
     say(f"Creating the cluster {host.name}. This takes about two minutes.")
     command = ["kind", "create", "cluster", "--name", host.cluster, "--image", image, "--config", "-"]
     # A file per cluster: kind locks it, and two clusters may start at the same time
@@ -391,6 +393,26 @@ def free_inotify(needed: int) -> int:
     for handle in opened:
         os.close(handle)
     return len(opened)
+
+
+def room(exam: Exam, name: str) -> int:
+    return ROOM_WITH_WORKER if name in exam.own_hosts else ROOM
+
+
+def free_memory() -> int:
+    """In MB. A container sees the memory of the whole machine, or of the virtual one in which Docker runs."""
+    (available,) = (line.split()[1] for line in read_lines(Path("/proc/meminfo")) if line.startswith("MemAvailable"))
+    return int(available) // 1024
+
+
+def room_for_own(exam: Exam) -> int:
+    """How many own clusters this machine has the memory for, next to the shared ones."""
+
+    def new(names: list[str]) -> list[str]:
+        return [name for name in names if Host(name).state() != "running"]
+
+    more = max(0, free_memory() - SHARED * len(new(exam.hosts))) // OWN
+    return min(len(exam.own_hosts), len(exam.own_hosts) - len(new(exam.own_hosts)) + more)
 
 
 def check_room(needed: int) -> None:

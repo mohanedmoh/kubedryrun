@@ -11,15 +11,15 @@ import threading
 import time
 from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
-from dataclasses import asdict
+from dataclasses import asdict, replace
 from datetime import datetime
 from fractions import Fraction
 from pathlib import Path
 
-from . import Problem, progress, store
+from . import Problem, progress, say, store
 from .exams import Exam, load_exam
 from .grade import Grade, Result, grade
-from .hosts import Host, ensure_all, rebuild, wake
+from .hosts import Host, ensure_all, rebuild, room_for_own, wake
 from .pick import Task, pick
 from .reset import Stuck, footprints, reset_host, reset_scenario
 from .scenarios import counting_for, read_scenario
@@ -60,7 +60,11 @@ class Session:
             raise Problem(f"The exam '{key}' has no scenarios yet.")
         tried = {name: found[-1]["time"] for name, found in progress.attempts().items()} if seed is None else {}
         seed = random.randrange(1_000_000) if seed is None else seed
-        tasks = pick(exam, scenarios, tried, seed, min(exam.tasks, len(scenarios)))
+        room, wanted = room_for_own(exam), len(exam.own_hosts)
+        if room < wanted:
+            say(f"This machine has memory for {room} of {wanted} clusters that a task may break, so there are fewer such tasks.")
+        small = replace(exam, own_hosts=exam.own_hosts[:room])
+        tasks = pick(small, scenarios, tried, seed, min(exam.tasks, len(scenarios)))
 
         folder = store.STORE / "exam"
         if folder.exists():
