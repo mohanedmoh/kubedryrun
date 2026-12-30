@@ -1,0 +1,8 @@
+title: Find out why no Pod gets a node
+skills: [cluster-components]
+namespace: carousel
+minutes: 7
+own_cluster: true
+docs:
+- https://kubernetes.io/docs/tasks/debug/debug-cluster/
+- https://kubernetes.io/docs/concepts/scheduling-eviction/kube-scheduler/

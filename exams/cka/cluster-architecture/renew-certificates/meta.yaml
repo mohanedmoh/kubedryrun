@@ -1,0 +1,7 @@
+title: Renew the certificates of a cluster
+skills: [lifecycle, kubeadm]
+namespace: clockwork
+minutes: 8
+own_cluster: true
+docs:
+- https://kubernetes.io/docs/tasks/administer-cluster/kubeadm/kubeadm-certs/

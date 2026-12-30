@@ -1,0 +1,8 @@
+title: Bring a node back
+skills: [nodes, cluster-components]
+namespace: lighthouse
+minutes: 8
+own_cluster: true
+docs:
+- https://kubernetes.io/docs/tasks/debug/debug-cluster/
+- https://kubernetes.io/docs/setup/production-environment/tools/kubeadm/kubelet-integration/

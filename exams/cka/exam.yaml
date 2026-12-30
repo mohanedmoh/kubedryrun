@@ -5,7 +5,10 @@ minutes: 120
 tasks: 16
 pass_mark: 66
 cluster: single-node
-hosts: [cka01, cka02]
+hosts: [cka01]
+# Each of these gets one task that breaks its cluster
+own_cluster: with-worker
+own_hosts: [cka02, cka03, cka04]
 docs:
 - https://kubernetes.io/docs/
 - https://kubernetes.io/blog/

@@ -1,0 +1,7 @@
+title: Save etcd, and go back to a backup
+skills: [lifecycle]
+namespace: bookshop
+minutes: 12
+own_cluster: true
+docs:
+- https://kubernetes.io/docs/tasks/administer-cluster/configure-upgrade-etcd/

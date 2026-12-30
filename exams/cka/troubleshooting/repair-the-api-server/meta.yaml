@@ -1,0 +1,9 @@
+title: Repair a cluster that does not answer
+skills: [cluster-components, container-output]
+namespace: tramway
+minutes: 9
+own_cluster: true
+docs:
+- https://kubernetes.io/docs/tasks/debug/debug-cluster/
+- https://kubernetes.io/docs/tasks/debug/debug-cluster/crictl/
+- https://kubernetes.io/docs/tasks/configure-pod-container/static-pod/

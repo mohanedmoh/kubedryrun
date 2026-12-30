@@ -1,0 +1,7 @@
+title: Plan a cluster with three control planes
+skills: [high-availability, kubeadm]
+namespace: summit
+minutes: 8
+docs:
+- https://kubernetes.io/docs/setup/production-environment/tools/kubeadm/high-availability/
+- https://kubernetes.io/docs/reference/config-api/kubeadm-config.v1beta4/

@@ -44,6 +44,9 @@ for home in /root /etc/skel; do install -D -m 600 {ADMIN} $home/.kube/config; do
 {NEW_HOME}
 # The cluster deletes this token by itself after a day, which would look like somebody's change.
 kubectl -n kube-system delete secret bootstrap-token-abcdef --ignore-not-found
+# The real hosts have these two, and only this place has the version that fits
+etcd=/run/containerd/io.containerd.runtime.v2.task/k8s.io/$(crictl ps -q --name etcd)/rootfs/usr/local/bin
+cp "$etcd/etcdctl" "$etcd/etcdutl" /usr/local/bin/
 kubectl get namespace kube-system -o jsonpath='{{.metadata.uid}}' > {NOTES}/identity
 """
 

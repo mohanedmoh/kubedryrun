@@ -1,0 +1,8 @@
+title: Give an old server a name in the cluster
+skills: [coredns]
+namespace: aquarium
+minutes: 7
+own_cluster: true
+docs:
+- https://kubernetes.io/docs/tasks/administer-cluster/dns-custom-nameservers/
+- https://kubernetes.io/docs/tasks/administer-cluster/dns-debugging-resolution/

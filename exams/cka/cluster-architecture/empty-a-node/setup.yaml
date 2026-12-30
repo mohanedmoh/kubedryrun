@@ -1,0 +1,46 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: dancers
+spec:
+  replicas: 3
+  selector:
+    matchLabels:
+      app: dancers
+  template:
+    metadata:
+      labels:
+        app: dancers
+    spec:
+      terminationGracePeriodSeconds: 1
+      tolerations:
+      - {key: node-role.kubernetes.io/control-plane, operator: Exists}
+      containers:
+      - name: dancers
+        image: busybox:1.37
+        command: [sleep, infinity]
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: dancers
+spec:
+  minAvailable: 2
+  selector:
+    matchLabels:
+      app: dancers
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: guest
+  labels:
+    drinks: lemonade
+spec:
+  terminationGracePeriodSeconds: 1
+  nodeSelector:
+    kubernetes.io/os: linux
+  containers:
+  - name: guest
+    image: busybox:1.37
+    command: [sleep, infinity]
