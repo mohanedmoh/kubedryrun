@@ -160,15 +160,23 @@ def images(scenario: Scenario, exam: Exam) -> Iterator[Finding]:
 
 def hosts(scenario: Scenario, exam: Exam) -> Iterator[Finding]:
     for path, text in scenario.texts():
-        for number, line in enumerate(text.splitlines(), 1):
-            found = re.findall(r"""--rule[= ]["']?([^/"'=\s]+)/""", line)
-            if "kind: Ingress" in text:
-                found += re.findall(r"""\bhost:\s*["']?([\w.-]+)""", line)
-            for host in found:
-                if not host.endswith(".localhost"):
-                    yield error(path, f"the host '{host}' must end with .localhost, or nobody can open it", number)
-                elif scenario.namespace not in host:
-                    yield error(path, f"the host '{host}' must contain the namespace '{scenario.namespace}'", number)
+        for number, host in opened(text):
+            if not host.endswith(".localhost"):
+                yield error(path, f"the host '{host}' must end with .localhost, or nobody can open it", number)
+            elif scenario.namespace not in host:
+                yield error(path, f"the host '{host}' must contain the namespace '{scenario.namespace}'", number)
+
+
+def opened(text: str) -> Iterator[tuple[int, str]]:
+    """The hosts under which a file opens something to the outside, with their lines."""
+    found = [r"""--rule[= ]["']?([^/"'=\s]+)/"""]
+    if "kind: Ingress" in text:
+        found += [r"""\bhost:\s*["']?([\w.-]+)"""]
+    if "gateway.networking.k8s.io/" in text:  # a list in one line, or in one line each
+        found += [r"\bhostnames?:[ \t]*([^\s#][^#\n]*)", r"\bhostnames:[ \t]*\n((?:[ \t]*- .*\n?)+)"]
+    for match in (m for pattern in found for m in re.finditer(pattern, text, re.MULTILINE)):
+        for name in re.finditer(r"[\w*][\w.*-]*", match[1]):
+            yield text.count("\n", 0, match.start(1) + name.start()) + 1, name[0]
 
 
 def checks(scenario: Scenario, exam: Exam) -> Iterator[Finding]:
@@ -229,7 +237,7 @@ def expected(name: str | None, words: list[str | None]) -> list[str]:
     if name == "ready" and words and words[0]:
         return [words[0].split("/")[-1]]
     if name == "field" and len(words) == 3:
-        value = "" if words[2] in (None, "true", "false") else words[2]
+        value = "" if (words[2] or "").lower() in ("", "true", "false") else words[2]
         return [*([words[0].split("/")[-1]] if words[0] else []), *re.findall(r"\w[\w.-]*", value)]
     if name == "kubectl" and words[:1] == ["get"]:
         plain, skip = [], False

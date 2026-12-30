@@ -6,6 +6,10 @@ from kubedryrun import cli, exams as exams_module, lint as lint_module
 from kubedryrun.lint import lint
 
 BOIL, POUR, SERVE = "demo/kettle/boil-water", "demo/kettle/pour-water", "demo/cups/serve-tea"
+ROUTE = """kubectl apply -f - <<END
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+"""
 
 
 @pytest.fixture
@@ -48,6 +52,8 @@ def test_good_scenarios_have_no_findings(findings):
         (f"{BOIL}/check.sh", "check 7 'x' true\n", f"{BOIL}/check.sh: error: 11 points. A scenario has 4 to 10"),
         (f"{BOIL}/setup.sh", "kubectl create ingress i --rule='tea.localhost/*=a:80'\n", f"{BOIL}/setup.sh:1: error: the host 'tea.localhost' must contain the namespace 'kettle'"),
         (f"{BOIL}/setup.sh", "kubectl create ingress i --rule='kettle.example.com/*=a:80'\n", f"{BOIL}/setup.sh:1: error: the host 'kettle.example.com' must end with .localhost"),
+        (f"{BOIL}/setup.sh", ROUTE + "  hostnames: [tea.localhost]\nEND\n", f"{BOIL}/setup.sh:4: error: the host 'tea.localhost' must contain the namespace 'kettle'"),
+        (f"{BOIL}/setup.sh", ROUTE + "  hostnames:\n  - kettle.localhost\n  - 'kettle.example.com'\nEND\n", f"{BOIL}/setup.sh:6: error: the host 'kettle.example.com' must end with .localhost"),
         (f"{BOIL}/check.sh", "check 1 'x' field cm/water '{.data.colour}' blue\n", f"{BOIL}/check.sh:3: warning: 'blue' is in neither the question nor the setup"),
         (f"{BOIL}/check.sh", "check 1 'x' kubectl get cm milk\n", f"{BOIL}/check.sh:3: warning: 'milk' is in neither the question nor the setup"),
         (f"{BOIL}/check.sh", "check 1 'x' ready pod/cooker\n", f"{BOIL}/check.sh:3: warning: 'cooker' is in neither the question nor the setup"),
@@ -123,6 +129,8 @@ def test_a_name_used_twice(findings, exams):
         (f"{BOIL}/solution.sh", 'kubectl run a --image="$image"\n'.replace("$image", "$HOME")),
         (f"{BOIL}/check.sh", "check 1 'x' field cm/water '{.data.colour}' blue # lint: not in the question\n"),
         (f"{BOIL}/check.sh", "check 1 'x' field cm/water '{.data.boils}' true\n"),
+        (f"{BOIL}/check.sh", "check 1 'x' field cm/water '{.status.conditions[0].status}' True\n"),
+        (f"{BOIL}/setup.sh", ROUTE + "  hostnames: [kettle.localhost, tea.kettle.localhost]\nEND\n"),
         (f"{BOIL}/check.sh", "f() { if ! true; then return 1; fi; }\ncheck 1 'x' f\n"),
         (f"{BOIL}/check.sh", "f() { must_fail kubectl exec a -- sleep 5; }\ncheck 1 'x' f\n"),
         (f"{BOIL}/setup.sh", "kubectl create deployment a --image=nginx:1.29-alpine -- sleep 3600\n"),
