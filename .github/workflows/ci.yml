@@ -19,6 +19,7 @@ jobs:
     outputs:
       engine: ${{ steps.affected.outputs.engine }}
       scenarios: ${{ steps.affected.outputs.scenarios }}
+      tests: ${{ steps.tests.outputs.files }}
     steps:
     - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       with:
@@ -36,6 +37,9 @@ jobs:
         # Without a commit to compare with, for example after the first push, everything counts as changed
         git cat-file -e "$BASE^{commit}" 2>/dev/null || BASE=$(git hash-object -t tree /dev/null)
         git diff --name-only --no-renames -z "$BASE" HEAD | xargs -0 ./dryrun affected | tee -a "$GITHUB_OUTPUT"
+    - name: List the tests that need a cluster
+      id: tests
+      run: printf '%s\n' engine/tests/cluster/test_*.py | jq -Rnr '"files=\([inputs])"' | tee -a "$GITHUB_OUTPUT"
 
   # Every group of scenarios gets a machine of its own
   prove:
@@ -59,17 +63,24 @@ jobs:
     - if: failure()
       run: cat .kubedryrun/kind.log || true
 
+  # Every file with tests gets a machine of its own. One after the other, they take almost 20 minutes
   engine:
     needs: quick
     if: needs.quick.outputs.engine == 'true'
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        file: ${{ fromJSON(needs.quick.outputs.tests) }}
     steps:
     - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       with:
         persist-credentials: false
     - run: sudo sysctl -w fs.inotify.max_user_instances=512 # two clusters need more than the usual 128
-    - run: ./dryrun unit --cluster engine/tests/cluster
+    - run: ./dryrun unit --cluster --durations=5 "$FILE"
+      env:
+        FILE: ${{ matrix.file }}
     - if: failure()
       run: cat .kubedryrun/kind.log || true
 
