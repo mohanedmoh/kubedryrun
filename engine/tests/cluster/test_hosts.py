@@ -126,6 +126,11 @@ END
     assert "route 200" in out, out
 
 
+def test_all_tasks_of_an_exam_fit_on_the_node(host):
+    """Kubernetes allows 110 Pods, and all CKA questions at once need 109."""
+    assert int(host.do("kubectl get node -o jsonpath='{.items[0].status.allocatable.pods}'")) == 200
+
+
 def test_network_policies_work_here(host):
     assert host.note("policies") == "yes"
 
