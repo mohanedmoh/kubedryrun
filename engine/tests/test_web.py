@@ -309,6 +309,16 @@ def test_a_task_of_the_report_can_be_practised(client, page, monkeypatch):
     assert "Passed" in client.get("/").text or "Failed" in client.get("/").text
 
 
+def test_practice_after_an_exam_stays_on_its_hosts(client, page, monkeypatch):
+    asked = []
+    monkeypatch.setattr(web, "Practice", FakePractice)
+    monkeypatch.setattr(web, "let_in", lambda host: None)
+    monkeypatch.setattr(web, "find", lambda name, folder=None, exam=None: asked.append((name, exam)) or page.session.tasks[0].scenario)
+    finish(client, page, monkeypatch)
+    assert client.post("/practise/boil-water").status_code == 200
+    assert asked == [("boil-water", "demo")]
+
+
 def test_the_page_can_practise_without_an_exam(monkeypatch, exams):
     from kubedryrun.scenarios import find
 

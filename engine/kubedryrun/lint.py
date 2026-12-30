@@ -10,6 +10,7 @@ from pathlib import Path
 
 from . import ROOT, Problem, bash
 from . import exams as exams_module
+from .cli import closest
 from .data import read_lines
 from .exams import Exam, all_exams, load_exam
 from .scenarios import Scenario, load_scenarios
@@ -52,6 +53,7 @@ def lint(names: list[str], folder: Path | None = None) -> list[Finding]:
     for scenario in chosen:
         for rule in (files, meta, images, hosts, checks, scripts, mentioned):
             found += rule(scenario, exams[scenario.exam])
+        found += counts(scenario, exams)
         found += unique(scenario, [s for s in everything if s is not scenario])
     return found + shellcheck([p for s in chosen for p in sorted(s.path.glob("*.sh"))])
 
@@ -91,6 +93,26 @@ def meta(scenario: Scenario, exam: Exam) -> Iterator[Finding]:
             yield error(path, f"based_on needs links that start with https://, and {link} is none")
         elif link not in NOTICE.read_text().split():
             yield error(path, f"{link} is not in NOTICE. Add it there, with its author and its licence")
+
+
+def counts(scenario: Scenario, exams: dict[str, Exam]) -> Iterator[Finding]:
+    """The other exams for which it counts."""
+    path = scenario.path / "meta.yaml"
+    line = next((n for n, text in enumerate(path.read_text().splitlines(), 1) if text.startswith("also:")), None)
+    for key, skills in scenario.also.items():
+        if key == scenario.exam:
+            yield error(path, f"it is in the exam '{key}' already", line)
+            continue
+        if key not in exams:
+            yield error(path, f"there is no exam '{key}'. {closest(key, exams)}", line)
+            continue
+        known = [skill for domain in exams[key].domains.values() for skill in domain.skills]
+        for skill in skills:
+            if skill not in known:
+                yield error(path, f"'{skill}' is not a skill of the exam '{key}'. {closest(skill, known)}", line)
+        for link in scenario.docs:
+            if not link.startswith(tuple(exams[key].docs)):
+                yield error(path, f"{link} is not allowed in the exam '{key}'", line)
 
 
 def unique(scenario: Scenario, others: list[Scenario]) -> Iterator[Finding]:

@@ -83,9 +83,9 @@ def new(args):
 )
 def test(args):
     from . import hosts, prove, session
-    from .exams import load_exam
+    from .exams import all_exams, load_exam
     from .lint import lint
-    from .scenarios import find
+    from .scenarios import counting_for, find
 
     at_once = "--together" in args
     args = [arg for arg in args if arg != "--together"]
@@ -97,8 +97,11 @@ def test(args):
     if any(finding.level == "error" for finding in found):
         return 1
     if at_once:
-        everything = {key: [s for s in chosen if s.exam == key] for key in dict.fromkeys(s.exam for s in chosen)}
-        jobs = [(f"{key}, all at once", key, partial(prove.together, scenarios=some)) for key, some in everything.items()]
+        names = {scenario.name for scenario in chosen}
+        everything = {key: [s for s in counting_for(load_exam(key)) if s.name in names] for key in all_exams()}
+        jobs = [
+            (f"{key}, all at once", key, partial(prove.together, scenarios=some)) for key, some in everything.items() if some
+        ]
     else:
         jobs = [(s.name, s.exam, partial(prove.prove, scenario=s)) for s in chosen]
     failed = []

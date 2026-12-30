@@ -299,7 +299,7 @@ def create_app(page: Page) -> FastAPI:
     def practise(name: str):
         exam("done")
         with page.busy:
-            practice = Practice(find(name))
+            practice = Practice(find(name, exam=page.session.exam.key))
             let_in(practice.host)
             page.practice = practice
         return {}

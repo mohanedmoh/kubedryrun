@@ -8,7 +8,7 @@ from typing import NamedTuple
 from . import ROOT, say, store
 from .exams import Exam, all_exams, load_exam
 from .grade import Grade
-from .scenarios import Scenario, load_scenarios
+from .scenarios import Scenario, counting_for
 
 FILE = "results.jsonl"
 
@@ -90,7 +90,7 @@ def standing(scenario: Scenario, found: dict[str, list[dict]]) -> Standing:
 def unsolved(exam: Exam) -> list[Scenario]:
     """What was tried and is not solved without help."""
     found = attempts()
-    everything = [s for s in load_scenarios(exam, lambda _: None) if s.name in found]
+    everything = [s for s in counting_for(exam) if s.name in found]
     return [s for s in everything if standing(s, found).state != "solved" or standing(s, found).changed]
 
 
@@ -98,7 +98,7 @@ def overview(skill: str | None = None) -> str:
     """The scenarios of every exam by domain, each with its last result."""
     found, lines = attempts(), []
     for exam in map(load_exam, all_exams()):
-        scenarios = load_scenarios(exam, lambda _: None)
+        scenarios = counting_for(exam)
         shown = [s for s in scenarios if not skill or skill in s.skills]
         width = max((len(s.name) for s in shown), default=0)
         titles = max((len(s.title) for s in shown), default=0)
@@ -120,7 +120,7 @@ def summary() -> str:
     found, parts = attempts(), []
     states = ["solved", "partly solved", "not solved", "solved with help", "never tried"]
     for exam in map(load_exam, all_exams()):
-        scenarios = load_scenarios(exam, lambda _: None)
+        scenarios = counting_for(exam)
         now = {s.name: standing(s, found) for s in scenarios}
         solved = sum(n.state == "solved" for n in now.values())
         lines = [f"{exam.title}: {solved} of {len(scenarios)} scenarios solved", ""]

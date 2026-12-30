@@ -22,7 +22,7 @@ from .grade import Grade, Result, grade
 from .hosts import Host, ensure_all, rebuild, wake
 from .pick import Task, pick
 from .reset import Stuck, footprints, reset_host, reset_scenario
-from .scenarios import load_scenarios, read_scenario
+from .scenarios import counting_for, read_scenario
 from .score import Score, score
 from .start import start
 
@@ -55,7 +55,7 @@ class Session:
         """Picks the tasks and copies them. With a seed, it does not matter what was tried before."""
         protect()
         exam = load_exam(key)
-        scenarios = load_scenarios(exam, lambda _: None)
+        scenarios = counting_for(exam)
         if not scenarios:
             raise Problem(f"The exam '{key}' has no scenarios yet.")
         tried = {name: found[-1]["time"] for name, found in progress.attempts().items()} if seed is None else {}

@@ -3,12 +3,13 @@
 import difflib
 import re
 from collections.abc import Callable, Iterator
+from contextlib import suppress
 from dataclasses import dataclass, field
 from functools import cached_property
 from pathlib import Path, PurePosixPath
 
 from . import Problem, bash, exams
-from .data import read_yaml
+from .data import Values, check_keys, read_yaml
 from .exams import Exam, load_exam
 
 
@@ -32,6 +33,7 @@ class Scenario:
     docs: list[str]
     starts_broken: bool = False
     based_on: list[str] = field(default_factory=list)  # links to the work of others, which NOTICE names too
+    also: dict[str, list[str]] = field(default_factory=dict)  # other exams for which it counts, with its skills there
 
     @cached_property
     def solutions(self) -> list[Path]:
@@ -67,14 +69,22 @@ class Scenario:
 
 
 def read_scenario(path: Path, exam: Exam) -> Scenario:
+    """The scenario in this folder, as part of an exam. That is its own exam, or one of those in `also`."""
     for name in ("meta.yaml", "question.md", "solution.sh", "check.sh"):
         if not (path / name).is_file():
             raise Problem(f"{name} is missing", path)
     meta = read_yaml(
         path / "meta.yaml",
         {"title": str, "skills": list, "namespace": str, "minutes": int, "docs": list},
-        {"starts_broken": bool, "based_on": list},
+        {"starts_broken": bool, "based_on": list, "also": dict},
     )
+    also = Values(meta.get("also", {}), meta.path, dict.fromkeys(meta.get("also", {}), meta.lines.get("also")))
+    check_keys(also, {}, dict.fromkeys(also, list), "also: ")
+    guest = exam.key in also
+    if guest:
+        meta["skills"] = also[exam.key]
+    elif path.parent.name not in exam.domains:
+        raise Problem(f"it does not count for the exam '{exam.key}'", path)
     namespace = meta["namespace"]
     if not re.fullmatch(r"[a-z0-9]([-a-z0-9]{0,61}[a-z0-9])?", namespace):
         raise meta.problem("namespace", f"'{namespace}' is not a valid namespace. Use small letters, digits and dashes")
@@ -82,13 +92,16 @@ def read_scenario(path: Path, exam: Exam) -> Scenario:
         raise meta.problem("namespace", f"'{namespace}' belongs to the cluster. Use one of your own")
     for skill in meta["skills"]:
         if not exam.domain_of(skill):
+            if guest:
+                raise meta.problem("also", f"'{skill}' is not a skill of the exam '{exam.key}'")
             known = ", ".join(exam.domains[path.parent.name].skills)
             raise meta.problem("skills", f"'{skill}' is not a skill of this exam. This domain has: {known}")
-    return Scenario(name=path.name, exam=exam.key, domain=path.parent.name, path=path, **meta)
+    domain = exam.domain_of(meta["skills"][0]) if guest else path.parent.name
+    return Scenario(name=path.name, exam=exam.key, domain=domain, path=path, **meta)
 
 
 def load_scenarios(exam: Exam, report: Callable[[Problem], None] | None = None) -> list[Scenario]:
-    """All scenarios of an exam. What is wrong with one is raised, or given to `report` instead."""
+    """The scenarios in the folder of an exam. What is wrong with one is raised, or given to `report` instead."""
     found = []
     for domain in sorted(p for p in exam.path.iterdir() if p.is_dir()):
         try:
@@ -108,8 +121,19 @@ def load_scenarios(exam: Exam, report: Callable[[Problem], None] | None = None) 
     return found
 
 
-def find(name: str, folder: Path | None = None) -> Scenario:
-    """Finds a scenario by its name, or by a path that ends with it."""
+def counting_for(exam: Exam) -> list[Scenario]:
+    """What counts for an exam: its own scenarios, and those of other exams that say so. Broken ones are left out."""
+    found = load_scenarios(exam, lambda _: None)
+    for path in sorted(exam.path.parent.glob("*/*/*")):
+        if path.is_dir() and path.parent.parent != exam.path:
+            with suppress(Problem):
+                scenario = read_scenario(path, exam)
+                found += [scenario] if exam.key in scenario.also else []
+    return found
+
+
+def find(name: str, folder: Path | None = None, exam: str | None = None) -> Scenario:
+    """Finds a scenario by its name, or by a path that ends with it, as part of its own exam or of another one."""
     folder = folder or exams.EXAMS
     paths = {p.name: p for p in folder.glob("*/*/*") if p.is_dir()}
     wanted = PurePosixPath(name).name
@@ -118,7 +142,7 @@ def find(name: str, folder: Path | None = None) -> Scenario:
         hint = f"Did you mean '{close[0]}'?" if close else "Run ./dryrun list to see them all."
         raise Problem(f"There is no scenario '{wanted}'. {hint}")
     path = paths[wanted]
-    return read_scenario(path, load_exam(path.parent.parent.name, folder))
+    return read_scenario(path, load_exam(exam or path.parent.parent.name, folder))
 
 
 # A change to any of these can change the result of every scenario

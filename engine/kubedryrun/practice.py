@@ -2,6 +2,7 @@
 
 import sys
 import time
+from collections.abc import Iterable
 from datetime import datetime
 
 from . import Problem, hosts, progress
@@ -9,7 +10,7 @@ from .exams import all_exams, load_exam
 from .grade import Grade, grade
 from .hosts import Host
 from .reset import reset_host
-from .scenarios import Scenario, find, load_scenarios
+from .scenarios import Scenario, counting_for, find
 from .snapshot import checksums, objects
 from .start import start
 
@@ -19,16 +20,21 @@ def choose(names: list[str], failed: bool, skill: str | None) -> list[Scenario]:
         return [find(name) for name in names]
     exams = [load_exam(key) for key in all_exams()]
     if failed:
-        found = [scenario for exam in exams for scenario in progress.unsolved(exam)]
+        found = once(scenario for exam in exams for scenario in progress.unsolved(exam))
         if not found:
             print("Everything that you tried is solved.")
         return found
     if skill:
-        found = [s for exam in exams for s in load_scenarios(exam, lambda _: None) if skill in s.skills]
+        found = once(s for exam in exams for s in counting_for(exam) if skill in s.skills)
         if not found:
             raise Problem(f"There is no scenario for '{skill}' yet. You could add the first one: ./dryrun new")
         return found
     raise Problem("Say which one: ./dryrun try <name>, or --failed, or --skill <skill>. ./dryrun list shows them all.")
+
+
+def once(scenarios: Iterable[Scenario]) -> list[Scenario]:
+    """Each one as part of its own exam, also if it counts for several. So one cluster is enough for all of them."""
+    return [find(name) for name in dict.fromkeys(scenario.name for scenario in scenarios)]
 
 
 def practise(scenarios: list[Scenario]) -> None:
