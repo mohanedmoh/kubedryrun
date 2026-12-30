@@ -1,5 +1,6 @@
 title: Upgrade the control plane
 skills: [lifecycle, kubeadm]
+also: {cks: [safe-version]}
 namespace: foundry
 minutes: 15
 own_cluster: true

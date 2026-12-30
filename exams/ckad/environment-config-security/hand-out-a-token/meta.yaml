@@ -1,5 +1,6 @@
 title: Give a token to those who need one
 skills: [service-accounts]
+also: {cks: [service-accounts]}
 namespace: hospital
 minutes: 5
 docs:

@@ -1,5 +1,6 @@
 title: Give an operator the right that it lacks
 skills: [operators, rbac]
+also: {cks: [least-rights]}
 namespace: shipyard
 minutes: 9
 docs:

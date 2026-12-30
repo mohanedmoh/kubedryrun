@@ -1,5 +1,6 @@
 title: Let a colleague into one namespace
 skills: [rbac]
+also: {cks: [least-rights, api-access]}
 namespace: embassy
 minutes: 12
 docs:
