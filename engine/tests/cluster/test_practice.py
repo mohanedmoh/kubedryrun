@@ -30,10 +30,11 @@ def test_half_of_the_work_then_all_of_it(host, exams, tmp_path, monkeypatch, cap
 
 
 def test_a_shell_without_any_work_is_no_attempt(host, demo):
-    untouched = practice.traces(host)
-    assert practice.traces(host) == untouched
+    boil = demo("boil-water")
+    untouched = practice.traces(host, boil)
+    assert practice.traces(host, boil) == untouched
     host.do("touch /opt/course/x")
-    assert practice.traces(host) != untouched
+    assert practice.traces(host, boil) != untouched
 
 
 def test_a_new_scenario_is_proven_without_any_change(exam, host, exams, monkeypatch):
