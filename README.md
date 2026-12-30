@@ -22,7 +22,7 @@ cd kubedryrun
 
 For the CKA, it is `./dryrun exam cka`.
 
-The first start downloads the images and creates the clusters, which takes a few minutes. Then `./dryrun` prints an address for your browser, and the clock starts. As in the real exam, every task names a host, and you go there with `ssh`.
+The first start downloads the images and creates the clusters. That takes a few minutes for the CKAD, and up to ten for the CKA. Then `./dryrun` prints an address for your browser, and the clock starts. As in the real exam, every task names a host, and you go there with `ssh`.
 
 If kubedryrun runs on another machine, forward the port in that address to your own, for example with `ssh -L 49153:localhost:49153 <machine>`.
 
@@ -103,7 +103,9 @@ Many other people share questions and labs for the CKA. We compared 479 reposito
 
 ## Your machine
 
-Practising needs one cluster, with about 1 GB of memory and 3 GB of disk space. An exam needs two clusters, and about 2.5 GB of memory. It was tested on Linux only. macOS and Windows with WSL2 should work, because everything runs in Docker, but nobody has confirmed it yet. If you try it there, please tell us in an issue.
+Practising needs one cluster, with about 1 GB of memory and 3 GB of disk space. An exam for the CKAD needs two clusters, with about 2.5 GB of memory and 5 GB of disk space. An exam for the CKA has up to four clusters, and needs about 4.5 GB of memory and 9 GB of disk space for all of them. If your machine has less memory to spare, it gets fewer tasks about a broken cluster.
+
+kubedryrun was tested on Linux only. macOS and Windows with WSL2 should work, because everything runs in Docker, but nobody has confirmed it yet. If you try it there, please tell us in an issue.
 
 kubedryrun leaves your `~/.kube/config`, your other clusters and your other containers alone. It does need control over Docker, and the clusters are privileged containers. [SECURITY.md](SECURITY.md) explains what that means.
 
