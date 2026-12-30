@@ -198,6 +198,15 @@ def test_the_page_knows_which_reset_stops_the_clock(client, page):
     assert text.count('"own": true') == 1 and text.count('"own": false') == 1
 
 
+def test_the_terminal_can_still_log_in_after_a_reset_that_made_a_new_cluster(client, page, monkeypatch):
+    task = page.session.tasks[0]
+    task.scenario, known = replace(task.scenario, own_cluster=True), []
+    monkeypatch.setattr(session_module.Session, "rebuild", lambda self, name: None)
+    monkeypatch.setattr(web, "let_in", lambda host: known.append(host.name))
+    assert client.post(f"/reset/{task.number}").status_code == 200
+    assert known == [task.host]
+
+
 def test_a_reset_that_gets_stuck_offers_a_new_cluster(client, page, monkeypatch):
     def stuck(*args):
         raise Stuck("Pod x cannot be removed from tea01.")
@@ -313,6 +322,16 @@ def test_a_task_of_the_report_can_be_practised(client, page, monkeypatch):
     assert client.post("/solution").json()["solution"] == "kubectl boil water"
     client.post("/leave")
     assert "Passed" in client.get("/").text or "Failed" in client.get("/").text
+
+
+def test_the_terminal_can_log_in_whenever_practice_starts_again(client, page, monkeypatch):
+    known = []
+    monkeypatch.setattr(web, "Practice", FakePractice)
+    monkeypatch.setattr(web, "let_in", lambda host: known.append(host.name))
+    finish(client, page, monkeypatch)
+    client.post(f"/practise/{page.session.tasks[0].scenario.name}")
+    assert client.post("/again").status_code == 200
+    assert known == ["tea01", "tea01"]  # the second time, it may be a new cluster
 
 
 def test_practice_after_an_exam_stays_on_its_hosts(client, page, monkeypatch):

@@ -344,6 +344,24 @@ def test_there_is_no_reset_after_the_end(running):
         running.reset(1)
 
 
+@pytest.mark.parametrize("again", [lambda exam: exam.reset(1), lambda exam: exam.rebuild("tea01")])
+def test_a_reset_that_waited_until_the_end_does_nothing(running, monkeypatch, again):
+    class Busy:
+        """Another reset, and the time is over before it is done."""
+
+        def __enter__(self):
+            running.state = "grading"
+
+        def __exit__(self, *error):
+            pass
+
+    for name in ("reset_scenario", "rebuild"):
+        monkeypatch.setattr(session, name, lambda *a: pytest.fail("this deletes work that is not graded yet"))
+    running.working = Busy()
+    with pytest.raises(Problem, match="The exam is over"):
+        again(running)
+
+
 def test_a_surprise_while_grading_costs_one_grade_and_not_the_exam(graded, monkeypatch):
     broken = graded.tasks[0].scenario.name
 

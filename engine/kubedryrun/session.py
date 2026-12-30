@@ -157,13 +157,12 @@ class Session:
 
     def reset(self, number: int) -> list[str]:
         """Starts one task again. Returns new objects on its host that belong to no task."""
-        if self.state != "running":
-            raise Problem("The exam is over, so its tasks cannot be started again.")
         task = self.tasks[number - 1]
         if task.scenario.own_cluster:
             self.rebuild(task.host)
             return []
         with self.working:
+            self.must_run()
             if task.host not in self.hosts:
                 raise Stuck(f"The cluster {task.host} is gone, and the work on it too.")
             others = [t.scenario.namespace for t in self.tasks if t.host == task.host and t is not task]
@@ -179,6 +178,7 @@ class Session:
         An own cluster is only put back, which takes about half a minute."""
         with self.working:
             self.tick()
+            self.must_run()
             self.paused = True
             self.hosts.pop(name, None)
             self.lost.add(name)  # until the new one is ready
@@ -201,6 +201,11 @@ class Session:
                 self.since = self.clock()
                 self.paused = False
             self.save()
+
+    def must_run(self) -> None:
+        """Asked while `working` is held: the time may have ended while a reset waited for another one."""
+        if self.state != "running":
+            raise Problem("The exam is over, so its tasks cannot be started again.")
 
     # --- after the end ---
 

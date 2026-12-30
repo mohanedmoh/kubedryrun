@@ -265,10 +265,14 @@ def create_app(page: Page) -> FastAPI:
 
     @app.post("/reset/{number}")
     def reset(number: int, request: Request):
-        if not task(number):
+        chosen = task(number)
+        if not chosen:
             return nothing()
-        request.state.host = task(number).host
-        return {"strays": page.session.reset(number)}
+        request.state.host = chosen.host
+        strays = page.session.reset(number)
+        if chosen.scenario.own_cluster:
+            let_in(page.session.hosts[chosen.host])  # it is a new cluster if the old one could not be put back
+        return {"strays": strays}
 
     @app.post("/rebuild/{host}")
     def rebuild(host: str):
@@ -321,6 +325,7 @@ def create_app(page: Page) -> FastAPI:
     def again():
         with page.busy:
             practice().again()
+            let_in(practice().host)  # it is a new cluster if the old one could not be cleaned
         return {}
 
     @app.post("/solution")
