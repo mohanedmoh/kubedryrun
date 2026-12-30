@@ -11,7 +11,7 @@ runs_what_the_file_says() {
   file_is_clean
   kubectl get deployment planks -o yaml | clean -
   ready deployment/planks
-  field deployment/planks '.spec.template.spec.containers[0].image' busybox:1.37
+  field deployment/planks '{.spec.template.spec.containers[0].image}' busybox:1.37
   prints '^12 planks$' curl -s --max-time 2 "http://$(kubectl get service planks -o jsonpath='{.spec.clusterIP}'):8080"  # lint: not in the question
 }
 

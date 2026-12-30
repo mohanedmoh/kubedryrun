@@ -12,6 +12,6 @@ scales_stay() {
   [[ $(runtime scales) == runtime= ]] || { echo "The Pod of scales has the runtime: $(runtime scales)"; return 1; }
 }
 
-check 2 "The RuntimeClass stands for the second runtime" field runtimeclass/laboratory-sandbox .handler test-handler  # lint: not in the question
+check 2 "The RuntimeClass stands for the second runtime" field runtimeclass/laboratory-sandbox '{.handler}' test-handler  # lint: not in the question
 check 3 "The Pod of samples runs with it" samples_are_apart
 check 1 "The Pod of scales keeps the usual runtime" scales_stay

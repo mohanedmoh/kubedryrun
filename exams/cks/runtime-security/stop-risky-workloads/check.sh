@@ -1,5 +1,5 @@
 stopped() { # <deployment> <jq expression about its Pods that is still true>
-  field "deployment/$1" .spec.replicas 0
+  field "deployment/$1" '{.spec.replicas}' 0
   kubectl get deployment "$1" -o json | jq -e ".spec.template.spec | $2" > /dev/null ||
     { echo "The Pods of the Deployment $1 have other settings now"; return 1; }
 }
@@ -9,8 +9,8 @@ no_privileged_container() {
 }
 the_others_run() {
   no_privileged_container
-  field deployment/bell .spec.replicas 0
-  field deployment/depot .spec.replicas 0
+  field deployment/bell '{.spec.replicas}' 0
+  field deployment/depot '{.spec.replicas}' 0
   ready deployment/anchor
   ready deployment/buoy
   ready deployment/sail
