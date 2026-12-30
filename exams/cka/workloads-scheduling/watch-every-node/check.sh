@@ -1,4 +1,3 @@
-# The kubelet of each node says what runs there
 runs_everywhere() {
   local nodes found
   nodes=$(kubectl get nodes -o name | wc -l)
@@ -7,6 +6,7 @@ runs_everywhere() {
   field daemonset/guard '{.spec.template.spec.containers[0].image}' busybox:1.37
   field daemonset/guard '{.spec.template.metadata.labels.app}' guard
 }
+# Each Pod writes its own name into the folder, so the file on the node says which Pod was there
 folder_of_the_node() {
   local name
   runs_everywhere
