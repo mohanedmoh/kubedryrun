@@ -12,13 +12,18 @@ accepts_the_rest() {
   refuses
   kubectl run probe --image=busybox:1.37 --dry-run=server
 }
+# An API server that cannot start shows its flags for a moment too, so it has to answer first
+plugin_is_on() {
+  kubectl get --raw=/readyz
+  pgrep -f "^kube-apiserver .*--enable-admission-plugins=[^ ]*$1" || { echo "The plugin $1 is off"; return 1; }
+}
 closed_without_an_answer() {
-  refuses
+  plugin_is_on ImagePolicyWebhook
   prints '^false$' yq '.plugins[] | select(.name == "ImagePolicyWebhook").configuration.imagePolicy.defaultAllow' /etc/kubernetes/turnstile/admission.yaml
 }
 keeps_the_other_plugins() {
-  refuses
-  pgrep -f '^kube-apiserver .*--enable-admission-plugins=[^ ]*NodeRestriction' || { echo "NodeRestriction is off"; return 1; }
+  plugin_is_on ImagePolicyWebhook
+  plugin_is_on NodeRestriction
 }
 
 WITHIN=60 check 4 "Images without a version are refused" refuses
