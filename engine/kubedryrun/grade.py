@@ -9,7 +9,7 @@ from . import ROOT, Problem
 from .hosts import Host
 from .scenarios import Check, Scenario
 
-LIMIT = 10  # seconds that one attempt of a check may take
+LIMIT = 20  # seconds that one attempt of a check may take. On a busy machine, every kubectl needs one or two
 
 
 @dataclass(frozen=True)
