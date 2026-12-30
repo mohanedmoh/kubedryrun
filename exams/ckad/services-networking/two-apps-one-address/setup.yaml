@@ -1,0 +1,73 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: rooms
+spec:
+  selector:
+    matchLabels:
+      app: rooms
+  template:
+    metadata:
+      labels:
+        app: rooms
+    spec:
+      terminationGracePeriodSeconds: 1
+      containers:
+      - name: rooms
+        image: busybox:1.37
+        command:
+        - sh
+        - -c
+        - |
+          mkdir -p /www/rooms
+          echo "welcome to the rooms" > /www/rooms/index.html
+          echo "prices of the rooms" > /www/rooms/prices.html
+          exec httpd -f -p 3000 -h /www
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: rooms
+spec:
+  selector:
+    app: rooms
+  ports:
+  - port: 8080
+    targetPort: 3000
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: boats
+spec:
+  selector:
+    matchLabels:
+      app: boats
+  template:
+    metadata:
+      labels:
+        app: boats
+    spec:
+      terminationGracePeriodSeconds: 1
+      containers:
+      - name: boats
+        image: busybox:1.37
+        command:
+        - sh
+        - -c
+        - |
+          mkdir -p /www/boats
+          echo "welcome to the boats" > /www/boats/index.html
+          echo "prices of the boats" > /www/boats/prices.html
+          exec httpd -f -p 3000 -h /www
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: boats
+spec:
+  selector:
+    app: boats
+  ports:
+  - port: 80
+    targetPort: 3000

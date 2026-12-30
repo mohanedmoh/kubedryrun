@@ -1,0 +1,8 @@
+title: Take a Pod out of a Service without stopping it
+skills: [services]
+namespace: kennel
+minutes: 5
+docs:
+- https://kubernetes.io/docs/concepts/overview/working-with-objects/labels/
+- https://kubernetes.io/docs/concepts/workloads/controllers/replicaset/
+based_on: [https://github.com/dgkanatsios/CKAD-exercises]

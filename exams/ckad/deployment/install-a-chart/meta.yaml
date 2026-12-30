@@ -1,0 +1,9 @@
+title: Install a Helm chart and remove a release that got stuck
+skills: [helm]
+namespace: campsite
+minutes: 7
+docs:
+- https://helm.sh/docs/helm/helm_install/
+- https://helm.sh/docs/helm/helm_list/
+- https://helm.sh/docs/helm/helm_show_values/
+based_on: [https://github.com/dgkanatsios/CKAD-exercises, https://github.com/jamesbuckett/ckad-questions]

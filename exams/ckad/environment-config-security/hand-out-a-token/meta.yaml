@@ -1,0 +1,8 @@
+title: Give a token to those who need one
+skills: [service-accounts]
+namespace: hospital
+minutes: 5
+docs:
+- https://kubernetes.io/docs/tasks/configure-pod-container/configure-service-account/
+- https://kubernetes.io/docs/reference/kubectl/generated/kubectl_create/kubectl_create_token/
+based_on: [https://github.com/dgkanatsios/CKAD-exercises, https://github.com/jamesbuckett/ckad-questions]

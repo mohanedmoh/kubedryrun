@@ -3,7 +3,7 @@
 import difflib
 import re
 from collections.abc import Callable, Iterator
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from functools import cached_property
 from pathlib import Path, PurePosixPath
 
@@ -31,6 +31,7 @@ class Scenario:
     minutes: int
     docs: list[str]
     starts_broken: bool = False
+    based_on: list[str] = field(default_factory=list)  # links to the work of others, which NOTICE names too
 
     @cached_property
     def solutions(self) -> list[Path]:
@@ -72,7 +73,7 @@ def read_scenario(path: Path, exam: Exam) -> Scenario:
     meta = read_yaml(
         path / "meta.yaml",
         {"title": str, "skills": list, "namespace": str, "minutes": int, "docs": list},
-        {"starts_broken": bool},
+        {"starts_broken": bool, "based_on": list},
     )
     namespace = meta["namespace"]
     if not re.fullmatch(r"[a-z0-9]([-a-z0-9]{0,61}[a-z0-9])?", namespace):

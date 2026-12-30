@@ -2,7 +2,7 @@
 
 import pytest
 
-from kubedryrun import cli, exams as exams_module
+from kubedryrun import cli, exams as exams_module, lint as lint_module
 from kubedryrun.lint import lint
 
 BOIL, POUR, SERVE = "demo/kettle/boil-water", "demo/kettle/pour-water", "demo/cups/serve-tea"
@@ -79,6 +79,20 @@ def test_each_rule_for_changed_text(findings, change, path, old, new, expected):
 def test_a_missing_file(findings, exams):
     (exams / BOIL / "question.md").unlink()
     assert findings() == [f"{BOIL}: error: question.md is missing"]
+
+
+def test_the_source_of_a_question_must_be_in_the_notice(findings, change, tmp_path, monkeypatch):
+    """Otherwise its author gets no credit."""
+    (tmp_path / "NOTICE").write_text("Tea tasks by Ann Otter, MIT License\nhttps://example.com/tea-tasks\n")
+    monkeypatch.setattr(lint_module, "NOTICE", tmp_path / "NOTICE")
+    change(f"{BOIL}/meta.yaml", "minutes: 3", "minutes: 3\nbased_on: [https://example.com/tea-tasks]")
+    assert findings() == []
+    change(f"{BOIL}/meta.yaml", "tea-tasks", "tea")
+    assert findings() == [
+        f"{BOIL}/meta.yaml: error: https://example.com/tea is not in NOTICE. Add it there, with its author and its licence"
+    ]
+    change(f"{BOIL}/meta.yaml", "https://example.com/tea", "MIT")  # a word of NOTICE
+    assert findings() == [f"{BOIL}/meta.yaml: error: based_on needs links that start with https://, and MIT is none"]
 
 
 @pytest.mark.parametrize("namespace", ["pouring", "pour", "pouring-tea"])

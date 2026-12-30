@@ -146,8 +146,10 @@ def report(scenario: Scenario, result: Grade, seconds: float, attempted: bool) -
 
 
 def solution(scenario: Scenario) -> str:
-    links = "\n".join(scenario.docs)
-    return f"\n{scenario.solutions[0].read_text().strip()}\n\nRead more:\n{links}"
+    parts = [scenario.solutions[0].read_text().strip(), "\n".join(["Read more:", *scenario.docs])]
+    if scenario.based_on:
+        parts.append("\n".join(["The idea comes from:", *scenario.based_on]))
+    return "\n" + "\n\n".join(parts)
 
 
 def leave_question(host: Host, scenario: Scenario) -> None:

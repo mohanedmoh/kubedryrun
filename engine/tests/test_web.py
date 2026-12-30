@@ -6,6 +6,7 @@ import re
 import signal
 import threading
 import time
+from dataclasses import replace
 
 import pytest
 from fastapi.testclient import TestClient
@@ -224,6 +225,14 @@ def test_the_report_explains_every_lost_point(client, page, monkeypatch):
     for task in page.session.tasks:
         assert task.scenario.title in text and task.scenario.docs[0] in text
         assert task.scenario.solutions[0].read_text().strip().split("\n")[0][:20] in text
+
+
+def test_the_report_says_where_the_idea_of_a_question_comes_from(client, page, monkeypatch):
+    task = page.session.tasks[0]
+    task.scenario = replace(task.scenario, based_on=["https://example.com/tea-tasks", "Ann Otter"])  # lint refuses the second one
+    text = finish(client, page, monkeypatch)
+    assert text.count("The idea comes from") == 1
+    assert '<a href="https://example.com/tea-tasks"' in text and ">example.com/tea-tasks</a>" in text and "Ann Otter" in text
 
 
 def test_the_report_opens_what_the_learner_worked_on(client, page, monkeypatch):

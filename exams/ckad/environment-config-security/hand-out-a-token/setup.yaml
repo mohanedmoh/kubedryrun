@@ -1,0 +1,23 @@
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: doctor
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: radio
+spec:
+  selector:
+    matchLabels:
+      app: radio
+  template:
+    metadata:
+      labels:
+        app: radio
+    spec:
+      terminationGracePeriodSeconds: 1
+      containers:
+      - name: radio
+        image: busybox:1.37
+        command: [sleep, infinity]

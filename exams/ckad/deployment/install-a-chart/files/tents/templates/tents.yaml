@@ -1,0 +1,33 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ .Release.Name }}-sign
+data:
+  index.html: |
+    {{ .Values.season }}: {{ .Values.welcome }}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ .Release.Name }}
+spec:
+  replicas: {{ .Values.replicas }}
+  selector:
+    matchLabels:
+      app: {{ .Release.Name }}
+  template:
+    metadata:
+      labels:
+        app: {{ .Release.Name }}
+    spec:
+      terminationGracePeriodSeconds: 1
+      containers:
+      - name: nginx
+        image: nginx:1.29-alpine
+        volumeMounts:
+        - name: sign
+          mountPath: /usr/share/nginx/html
+      volumes:
+      - name: sign
+        configMap:
+          name: {{ .Release.Name }}-sign

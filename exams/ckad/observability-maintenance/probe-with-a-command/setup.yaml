@@ -1,0 +1,26 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: pumps
+spec:
+  selector:
+    matchLabels:
+      app: pumps
+  template:
+    metadata:
+      labels:
+        app: pumps
+    spec:
+      terminationGracePeriodSeconds: 1
+      containers:
+      - name: pumps
+        image: busybox:1.37
+        command:
+        - sh
+        - -c
+        - |
+          echo "filling the pipes"
+          sleep 15
+          touch /tmp/running
+          echo "the pumps are running"
+          exec sleep infinity

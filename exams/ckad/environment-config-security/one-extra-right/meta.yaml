@@ -1,0 +1,8 @@
+title: Give a container one extra right
+skills: [security-contexts, debugging]
+namespace: tunnel
+minutes: 6
+starts_broken: true
+docs:
+- https://kubernetes.io/docs/tasks/configure-pod-container/security-context/
+based_on: [https://github.com/dgkanatsios/CKAD-exercises, https://github.com/PSamardzhiev/CKAD-MockExam]

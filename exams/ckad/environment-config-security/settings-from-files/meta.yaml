@@ -1,0 +1,8 @@
+title: Bring settings from files into a container
+skills: [config-maps]
+namespace: hotel
+minutes: 7
+docs:
+- https://kubernetes.io/docs/tasks/configure-pod-container/configure-pod-configmap/
+- https://kubernetes.io/docs/concepts/configuration/configmap/
+based_on: [https://github.com/dgkanatsios/CKAD-exercises, https://github.com/PSamardzhiev/CKAD-MockExam]

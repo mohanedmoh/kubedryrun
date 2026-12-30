@@ -15,6 +15,7 @@ from .exams import Exam, all_exams, load_exam
 from .scenarios import Scenario, load_scenarios
 
 FILES = ["meta.yaml", "question.md", "setup.yaml", "setup.sh", "solution.sh", "check.sh"]
+NOTICE = ROOT / "NOTICE"
 PATTERNS = ["solution-*.sh", "wrong-*.sh", "files/"]
 NUMBERS = dict(zip("one two three four five six seven eight nine ten".split(), range(1, 11)))
 FLAGS_WITH_VALUE = {"-n", "-l", "-o", "-c", "--namespace", "--selector", "--output", "--container", "--field-selector"}
@@ -85,6 +86,11 @@ def meta(scenario: Scenario, exam: Exam) -> Iterator[Finding]:
     for link in scenario.docs:
         if not link.startswith(tuple(exam.docs)):
             yield error(path, f"{link} is not allowed in this exam. Allowed are: {', '.join(exam.docs)}")
+    for link in scenario.based_on:
+        if not str(link).startswith("https://"):
+            yield error(path, f"based_on needs links that start with https://, and {link} is none")
+        elif link not in NOTICE.read_text().split():
+            yield error(path, f"{link} is not in NOTICE. Add it there, with its author and its licence")
 
 
 def unique(scenario: Scenario, others: list[Scenario]) -> Iterator[Finding]:

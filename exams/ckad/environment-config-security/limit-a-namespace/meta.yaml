@@ -1,0 +1,9 @@
+title: Limit what a namespace may use
+skills: [quotas, resource-requirements]
+namespace: university
+minutes: 7
+docs:
+- https://kubernetes.io/docs/concepts/policy/resource-quotas/
+- https://kubernetes.io/docs/concepts/policy/limit-range/
+- https://kubernetes.io/docs/tasks/administer-cluster/manage-resources/memory-default-namespace/
+based_on: [https://github.com/jamesbuckett/ckad-questions, https://github.com/dgkanatsios/CKAD-exercises]

@@ -144,7 +144,7 @@ These helpers are there for every `check.sh`:
 | `ready <resource>` | A Pod is ready, or the rollout of a Deployment, StatefulSet or DaemonSet has finished |
 | `must_fail <command>` | The command ran and failed. Bash ignores a plain `! command` inside a function |
 
-Checks wait by themselves. All checks of a scenario share 10 seconds in which they are tried again until they pass, and one attempt may take 10 seconds. If something needs longer, put `WITHIN=30` in front of that `check`.
+Checks wait by themselves. All checks of a scenario share 10 seconds in which they are tried again until they pass, and one attempt may take 20 seconds. If something needs longer, put `WITHIN=30` in front of that `check`.
 
 Test what happens. A check that reads `matchLabels` from a NetworkPolicy refuses a right answer that uses `matchExpressions`, but a check that opens a connection accepts both. Use `field` for values that the question gives, such as a schedule or a name.
 
@@ -174,9 +174,17 @@ Pods that ignore the stop signal, such as a shell with an endless loop, take 30 
 
 ## Where questions may come from
 
-Write your own, or adapt one whose licence allows it. In that case add the source and its licence to [NOTICE](../NOTICE).
+Write your own, or adapt one whose licence allows it, such as MIT or Apache-2.0. Then name the source in `meta.yaml`:
 
-Never add questions from a real exam: candidates agree to keep them secret. Questions from paid courses and practice exams belong to their authors, so they cannot be used either, even if you reword them.
+```yaml
+based_on: [https://github.com/dgkanatsios/CKAD-exercises]
+```
+
+Add the same link to [NOTICE](../NOTICE), with the author and the licence. `lint` checks that it is there. Learners see the link together with the solution.
+
+The text of a collection without a licence is not free to use. You can still write a question of your own about the same topic, and thank the author in the same way.
+
+Never add questions from a real exam: candidates agree to keep them secret. Questions from paid courses and practice exams belong to their authors, so their text cannot be used either, even if you reword it.
 
 ## When the test fails
 
@@ -184,7 +192,7 @@ Never add questions from a real exam: candidates agree to keep them secret. Ques
 |---|---|
 | `These checks pass before any work` | Combine the check with something that has to change |
 | `but a wrong answer must lose points` | No check notices this mistake yet |
-| `took longer than 10 seconds` | The command waits for something. Give it a time limit of its own, such as `--timeout=5s` or `--max-time 2` |
+| `took longer than 20 seconds` | The command waits for something. Give it a time limit of its own, such as `--timeout=5s` or `--max-time 2` |
 | `could not be tested` | `must_fail` could not run its command, for example because a Pod is missing |
 | `is outside the namespace` | Rename the object, or create it in the namespace |
 | `changed an object of the cluster itself` | The scenario changed something that all tasks share, such as a node or CoreDNS |

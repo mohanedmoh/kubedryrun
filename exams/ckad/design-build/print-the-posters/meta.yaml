@@ -1,0 +1,8 @@
+title: Run a Job with several Pods, and a CronJob right now
+skills: [workloads]
+namespace: printshop
+minutes: 6
+docs:
+- https://kubernetes.io/docs/concepts/workloads/controllers/job/
+- https://kubernetes.io/docs/concepts/workloads/controllers/cron-jobs/
+based_on: [https://github.com/dgkanatsios/CKAD-exercises, https://github.com/PSamardzhiev/CKAD-MockExam]

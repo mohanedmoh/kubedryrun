@@ -1,0 +1,4 @@
+apiVersion: v2
+name: tents
+description: A sign at the entrance of a campsite
+version: 1.0.0

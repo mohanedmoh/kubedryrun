@@ -1,0 +1,5 @@
+# How many Pods show the sign
+replicas: 1
+# What the sign says
+season: spring
+welcome: Bring your own tent
