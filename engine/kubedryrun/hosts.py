@@ -46,6 +46,13 @@ for home in /root /etc/skel; do install -D -m 600 {ADMIN} $home/.kube/config; do
 kubectl -n kube-system delete secret bootstrap-token-abcdef --ignore-not-found
 """
 
+# On the server's side, because a large type does not fit into the note that kubectl leaves on an object otherwise.
+ADD = """
+set -eo pipefail
+kubectl apply --server-side -f -
+kubectl get crd -o name | xargs -r kubectl wait --for=condition=Established --timeout=30s
+"""
+
 # Prints "yes" if a NetworkPolicy really blocks. On some kernels it silently does nothing.
 PROBE = """
 set -e
@@ -241,7 +248,7 @@ def build(name: str, settings: dict[str, str], use: str) -> str:
 def stamp(exam: Exam) -> str:
     """Changes with everything that goes into a cluster, so an old one is noticed."""
     folders = ROOT / "images/node", ROOT / "clusters" / exam.cluster
-    code = PREPARE, PROBE, inspect.getsource(rebuild), inspect.getsource(snapshot)
+    code = PREPARE, ADD, PROBE, inspect.getsource(rebuild), inspect.getsource(snapshot)
     return checksum(*folders, exam.node_image, tools("HELM", "YQ"), *code)
 
 
@@ -300,8 +307,9 @@ def rebuild(exam: Exam, host: Host) -> Host:
         raise Problem(f"The cluster did not start. {explain(done.stderr)}\nThe full log is in {log.relative_to(ROOT)}")
 
     host.do(PREPARE, env={"HOST": host.name})
-    addons = [p.read_text() for p in sorted(layout.glob("*.yaml")) if p.name != "kind.yaml"]
-    host.do("kubectl apply -f -", stdin="\n---\n".join(addons))
+    for addon in sorted(layout.glob("*.yaml")):  # one after the other, as traefik.yaml needs the types of the Gateway API
+        if addon.name != "kind.yaml":
+            host.do(ADD, stdin=addon.read_text())
     columns = "custom-columns=:.metadata.namespace,:.metadata.name"
     host.do(f"kubectl get deployment -A --no-headers -o {columns} > {NOTES}/deployments")
     with ThreadPoolExecutor() as pool:

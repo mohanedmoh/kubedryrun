@@ -93,6 +93,39 @@ def test_ingress_and_node_ports_answer_on_the_host(host):
     assert "ingress 200" in out and "node port 200" in out, out
 
 
+def test_a_gateway_answers_on_the_host(host):
+    script = """
+        set -e
+        kubectl create namespace nethost
+        kubectl create deployment web --image=nginx:1.29-alpine
+        kubectl create service clusterip web --tcp=8080:80
+        kubectl apply -f - <<'END'
+apiVersion: gateway.networking.k8s.io/v1
+kind: Gateway
+metadata: {name: web}
+spec:
+  gatewayClassName: traefik
+  listeners: [{name: http, port: 80, protocol: HTTP}]
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata: {name: web}
+spec:
+  parentRefs: [{name: web}]
+  hostnames: [route.nethost.localhost]
+  rules: [{backendRefs: [{name: web, port: 8080}]}]
+END
+        kubectl rollout status deployment/web --timeout=90s
+        kubectl wait gateway/web --for=condition=Programmed --timeout=20s
+        for i in $(seq 20); do curl -sf -o /dev/null http://route.nethost.localhost && break; sleep 0.5; done
+        curl -s -o /dev/null -w 'route %{http_code}\\n' http://route.nethost.localhost"""
+    try:
+        out = host.do(script, namespace="nethost", timeout=150)
+    finally:
+        host.run("kubectl delete namespace nethost --ignore-not-found", timeout=120)
+    assert "route 200" in out, out
+
+
 def test_network_policies_work_here(host):
     assert host.note("policies") == "yes"
 
