@@ -15,7 +15,7 @@ sh tests/wrapper.sh          # tests of the ./dryrun script itself
 engine/tests/browser/run.sh  # a whole exam in a real browser, with pictures of every page
 ```
 
-`docs/design.md` explains how the parts fit together and why they are built that way. The engine must not know anything about a particular exam. Everything that makes the CKAD the CKAD is in `exams/ckad/`, and the engine's own tests use a made-up exam about tea.
+`docs/design.md` explains how the parts fit together and why they are built that way. The engine must not know anything about a particular exam. Everything that belongs to one exam is in its folder in `exams/`, and the engine's own tests use a made-up exam about tea.
 
 Please write a test first, and keep a pull request to one topic.
 

@@ -5,6 +5,11 @@ The exam page uses the fonts Atkinson Hyperlegible Next and Atkinson
 Hyperlegible Mono under the SIL Open Font License 1.1. The copyright
 and the licence are in engine/kubedryrun/static/atkinson-LICENSE.txt.
 
+The clusters use these files of the Kubernetes project, under the
+Apache License 2.0:
+  clusters/single-node/gateway-api.yaml     https://github.com/kubernetes-sigs/gateway-api
+  clusters/single-node/metrics-server.yaml  https://github.com/kubernetes-sigs/metrics-server
+
 Scenarios that build on the work of others name it in their meta.yaml,
 as based_on. Thank you to the authors:
 
