@@ -26,7 +26,7 @@ docs: [https://kubernetes.io/docs/concepts/policy/resource-quotas/]
 
 The first skill decides in which domain the scenario counts. All skill names are in [exams/ckad/exam.yaml](../exams/ckad/exam.yaml). `minutes` is your guess of how long a prepared candidate needs.
 
-If the question also fits another exam, say so with `also`, for example `also: {cka: [scheduling]}`. The names in it are skills of that exam, and the first one decides the domain there. The question stays where it is, and one proof is enough for both.
+If the question also fits another exam, say so with `also`, for example `also: {cka: [scheduling]}`. The names in it are skills of that exam, and the first one decides the domain there. The question stays where it is, and one proof is enough for all of them.
 
 ## 3. Write the question
 

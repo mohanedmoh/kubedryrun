@@ -1,10 +1,10 @@
 # kubedryrun
 
-Practice exams for the Certified Kubernetes Application Developer (CKAD) and the Certified Kubernetes Administrator (CKA), on your own machine. Every question has a solution, and both are tested on a real cluster before the question is added.
+Practice exams for the Certified Kubernetes Application Developer (CKAD), the Certified Kubernetes Administrator (CKA) and the Certified Kubernetes Security Specialist (CKS), on your own machine. Every question has a solution, and both are tested on a real cluster before the question is added.
 
 An exam opens in your browser: the question on the left, a terminal on the right, and a clock. At the end you get a score by the official weights and the reason for every lost point. You can also practise single questions, in the browser or in your own terminal.
 
-There are 81 questions so far, and 34 of them count for both exams: the CKAD has 50 to choose from, the CKA 65. Every skill in the two official curricula has at least one. An exam takes 16 questions and starts with those that you have not tried. [Yours](#add-a-question) could be the next one.
+There are 114 questions so far, and 40 of them count for more than one exam: the CKAD has 50 to choose from, the CKA 65 and the CKS 46. Every skill in the three official curricula has at least one. An exam takes 16 questions and starts with those that you have not tried. [Yours](#add-a-question) could be the next one.
 
 ⭐ **If kubedryrun is useful to you, [star it on GitHub](https://github.com/mohanedmoh/kubedryrun).** It helps other people find it, and any of them can add a question.
 
@@ -20,7 +20,7 @@ cd kubedryrun
 ./dryrun exam ckad
 ```
 
-For the CKA, it is `./dryrun exam cka`.
+For the CKA, it is `./dryrun exam cka`, and for the CKS `./dryrun exam cks`.
 
 The first start downloads the images and creates the clusters. That takes a few minutes for the CKAD, and up to ten for the CKA. Then `./dryrun` prints an address for your browser, and the clock starts. As in the real exam, every task names a host, and you go there with `ssh`.
 
@@ -28,7 +28,7 @@ If kubedryrun runs on another machine, forward the port in that address to your 
 
 Ctrl+C closes the page and stops the clock. `./dryrun exam` goes on where you stopped, with all your work still there.
 
-In the CKA, up to three tasks are about a cluster that is broken: a node that is not ready, an API server that does not answer, a backup of etcd. Each of them has a cluster of its own with a second machine, and `ssh worker` takes you there. If you reset such a task, its whole cluster is put back within half a minute.
+In the CKA, up to three tasks are about a cluster that is broken: a node that is not ready, an API server that does not answer, a backup of etcd. In the CKS, they change the API server, the kubelet or a whole node. Each of them has a cluster of its own with a second machine, and `ssh worker` takes you there. If you reset such a task, its whole cluster is put back within half a minute.
 
 ## Practise one question
 
@@ -99,7 +99,7 @@ A question is a folder with a few small files. `./dryrun new` creates one that a
 
 ## More to practise
 
-Many other people share questions and labs for the CKA. We compared 479 repositories, and [docs/other-cka-repos.md](docs/other-cka-repos.md) thanks those that we can recommend looking at, with their licences.
+Many other people share questions and labs. We compared 479 repositories about the CKA and 725 about the CKS. [docs/other-cka-repos.md](docs/other-cka-repos.md) and [docs/other-cks-repos.md](docs/other-cks-repos.md) thank those that we can recommend looking at, with their licences.
 
 ## Your machine
 
@@ -115,7 +115,9 @@ If a cluster does not start because of too few inotify instances, `./dryrun` pri
 
 The questions follow the [official curriculum](https://github.com/cncf/curriculum) and the Kubernetes version of the exam, but none of them comes from a real exam.
 
-The real exam runs in a remote desktop, which this project does not copy. As far as we know, it has no button to start a task again. Here it has one. In the real CKA you return to the first machine before you go to another one, while here `ssh worker` also works from the host of the task. Ingress is served by Traefik, because ingress-nginx was retired in March 2026.
+The real exam runs in a remote desktop, which this project does not copy. As far as we know, it has no button to start a task again. Here it has one. In the real CKA and CKS you return to the first machine before you go to another one, while here `ssh worker` also works from the host of the task. Ingress is served by Traefik, because ingress-nginx was retired in March 2026.
+
+Three topics of the CKS are missing here: AppArmor, encryption with Cilium, and scanning images for known vulnerabilities. [docs/design.md](docs/design.md#what-the-cks-leaves-out) says why, and [other places](docs/other-cks-repos.md) have them.
 
 ## Remove it
 
@@ -133,9 +135,14 @@ Some of the questions build on collections that others have made and shared. Tha
 - Dimitris-Ilias Gkanatsios for [CKAD-exercises](https://github.com/dgkanatsios/CKAD-exercises)
 - James Buckett for [ckad-questions](https://github.com/jamesbuckett/ckad-questions)
 - Petko Samardzhiev for [CKAD-MockExam](https://github.com/PSamardzhiev/CKAD-MockExam)
+- DevOpsDerek and the contributors of [kubestronaut](https://github.com/DevOpsDerek/kubestronaut)
+- Tae Yong Kwon for [CKS-prep](https://github.com/rnjsxodyd90/CKS-prep)
+- the contributors of [cks-practice-exam](https://github.com/D00D33/cks-practice-exam)
 - the contributors of [sevzero](https://github.com/runbook-cloud/sevzero)
 - the contributors of [seatrials-lab](https://github.com/user-cube/seatrials-lab)
 - Stéphane Robert for [kubernetes-dsoxlab-training](https://github.com/stephrobert/kubernetes-dsoxlab-training)
+- Madhu Akula for [Kubernetes Goat](https://github.com/madhuakula/kubernetes-goat)
+- Stephan Gitz for [imagepolicywebhook](https://github.com/howto-kubernetes-info/imagepolicywebhook)
 
 [NOTICE](NOTICE) has their licences, and the solution of a question links to its source.
 
