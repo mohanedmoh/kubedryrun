@@ -63,7 +63,7 @@ The engine knows nothing about a particular exam. Its own tests use a made-up on
 
 ```
 exams/ckad/services-networking/allow-frontend-only/
-  meta.yaml          title, skills, namespace, minutes, docs links
+  meta.yaml          title, skills, namespace, minutes, docs links, sources
   question.md        what the candidate reads
   setup.yaml         starting state (optional; setup.sh also works)
   solution.sh        the expected solution

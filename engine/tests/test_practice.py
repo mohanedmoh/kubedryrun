@@ -5,6 +5,7 @@ import pytest
 from kubedryrun import cli, exams as exams_module, practice, store
 from kubedryrun.grade import Grade, Result
 from kubedryrun.reset import Stuck
+from kubedryrun.scenarios import find
 
 
 @pytest.fixture
@@ -72,6 +73,12 @@ def test_after_the_solution_was_shown_the_result_is_with_help(practise):
     _, out = practise("boil-water", points=[1, 4], keys="s c q")
     assert "--from-literal=temperature=100" in out
     assert [(e["points"], e["help"]) for e in practise.saved()] == [(1, False), (4, True)]
+
+
+def test_the_solution_says_where_the_idea_comes_from(exams, change):
+    change("demo/kettle/boil-water/meta.yaml", "minutes: 3", "minutes: 3\nbased_on: [https://example.com/tea-tasks]")
+    assert practice.solution(find("boil-water", exams)).endswith("\n\nThe idea comes from:\nhttps://example.com/tea-tasks")
+    assert "idea" not in practice.solution(find("pour-water", exams))
 
 
 def test_leaving_without_touching_anything_is_no_attempt(practise):

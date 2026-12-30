@@ -174,9 +174,17 @@ Pods that ignore the stop signal, such as a shell with an endless loop, take 30 
 
 ## Where questions may come from
 
-Write your own, or adapt one whose licence allows it. In that case add the source and its licence to [NOTICE](../NOTICE).
+Write your own, or adapt one whose licence allows it, such as MIT or Apache-2.0. Then name the source in `meta.yaml`:
 
-Never add questions from a real exam: candidates agree to keep them secret. Questions from paid courses and practice exams belong to their authors, so they cannot be used either, even if you reword them.
+```yaml
+based_on: [https://github.com/dgkanatsios/CKAD-exercises]
+```
+
+Add the same link to [NOTICE](../NOTICE), with the author and the licence. `lint` checks that it is there. Learners see the link together with the solution.
+
+The text of a collection without a licence is not free to use. You can still write a question of your own about the same topic, and thank the author in the same way.
+
+Never add questions from a real exam: candidates agree to keep them secret. Questions from paid courses and practice exams belong to their authors, so their text cannot be used either, even if you reword it.
 
 ## When the test fails
 
