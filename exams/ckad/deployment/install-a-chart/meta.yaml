@@ -1,5 +1,6 @@
 title: Install a Helm chart and remove a release that got stuck
 skills: [helm]
+also: {cka: [cluster-packages]}
 namespace: campsite
 minutes: 7
 docs:

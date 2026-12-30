@@ -1,0 +1,28 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: flowers
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: flowers
+  template:
+    metadata:
+      labels:
+        app: flowers
+    spec:
+      terminationGracePeriodSeconds: 1
+      tolerations:
+      - {key: node-role.kubernetes.io/control-plane, operator: Exists}
+      affinity:
+        nodeAffinity:
+          preferredDuringSchedulingIgnoredDuringExecution:
+          - weight: 100
+            preference:
+              matchExpressions:
+              - {key: node-role.kubernetes.io/control-plane, operator: DoesNotExist}
+      containers:
+      - name: flowers
+        image: busybox:1.37
+        command: [sleep, infinity]

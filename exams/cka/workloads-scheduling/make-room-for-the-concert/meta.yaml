@@ -1,0 +1,8 @@
+title: Give important Pods the first choice
+skills: [scheduling]
+namespace: orchestra
+minutes: 6
+starts_broken: true
+docs:
+- https://kubernetes.io/docs/concepts/scheduling-eviction/pod-priority-preemption/
+based_on: [https://github.com/runbook-cloud/sevzero]

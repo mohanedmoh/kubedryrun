@@ -1,0 +1,9 @@
+title: Reserve a node for one application
+skills: [scheduling]
+namespace: fishmarket
+minutes: 7
+own_cluster: true
+docs:
+- https://kubernetes.io/docs/concepts/scheduling-eviction/taint-and-toleration/
+- https://kubernetes.io/docs/concepts/scheduling-eviction/assign-pod-node/
+based_on: [https://github.com/stephrobert/kubernetes-dsoxlab-training]

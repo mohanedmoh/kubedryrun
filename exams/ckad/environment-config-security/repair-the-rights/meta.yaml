@@ -1,5 +1,6 @@
 title: Find out which right is missing
 skills: [access-control, service-accounts]
+also: {cka: [rbac]}
 namespace: dairy
 minutes: 8
 docs:

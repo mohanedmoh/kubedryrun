@@ -1,0 +1,19 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: tomatoes
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: tomatoes
+  template:
+    metadata:
+      labels:
+        app: tomatoes
+    spec:
+      terminationGracePeriodSeconds: 1
+      containers:
+      - name: tomatoes
+        image: busybox:1.37
+        command: [sleep, infinity]

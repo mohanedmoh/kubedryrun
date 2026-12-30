@@ -1,0 +1,8 @@
+title: Let a Pod on the node's network find Services
+skills: [coredns, pod-connectivity]
+namespace: monastery
+minutes: 5
+docs:
+- https://kubernetes.io/docs/concepts/services-networking/dns-pod-service/
+- https://kubernetes.io/docs/tasks/administer-cluster/dns-debugging-resolution/
+based_on: [https://github.com/runbook-cloud/sevzero]

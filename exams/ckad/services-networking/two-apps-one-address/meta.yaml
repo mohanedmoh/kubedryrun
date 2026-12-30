@@ -1,5 +1,6 @@
 title: Two applications under one address
 skills: [ingress]
+also: {cka: [ingress]}
 namespace: seaside
 minutes: 6
 docs:

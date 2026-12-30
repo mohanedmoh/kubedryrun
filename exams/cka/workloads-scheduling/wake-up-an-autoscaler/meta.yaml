@@ -1,0 +1,8 @@
+title: Find out why nothing scales
+skills: [autoscaling]
+namespace: gymnasium
+minutes: 7
+docs:
+- https://kubernetes.io/docs/concepts/workloads/autoscaling/horizontal-pod-autoscale/
+- https://kubernetes.io/docs/tasks/run-application/horizontal-pod-autoscale-walkthrough/
+based_on: [https://github.com/runbook-cloud/sevzero]

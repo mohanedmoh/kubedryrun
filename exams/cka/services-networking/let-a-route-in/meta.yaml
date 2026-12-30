@@ -1,0 +1,9 @@
+title: Let a route into a shared Gateway
+skills: [gateway-api]
+namespace: stadium
+minutes: 9
+docs:
+- https://kubernetes.io/docs/concepts/services-networking/gateway/
+- https://gateway-api.sigs.k8s.io/guides/user-guides/multiple-ns/
+- https://gateway-api.sigs.k8s.io/reference/api-types/referencegrant/
+based_on: [https://github.com/runbook-cloud/sevzero]

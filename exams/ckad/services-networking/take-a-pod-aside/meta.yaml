@@ -1,5 +1,6 @@
 title: Take a Pod out of a Service without stopping it
 skills: [services]
+also: {cka: [service-types]}
 namespace: kennel
 minutes: 5
 docs:

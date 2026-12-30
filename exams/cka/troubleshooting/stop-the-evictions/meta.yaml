@@ -1,0 +1,9 @@
+title: Find out why a node throws its Pods out
+skills: [nodes, resource-usage]
+namespace: greenhouse
+minutes: 9
+own_cluster: true
+docs:
+- https://kubernetes.io/docs/concepts/scheduling-eviction/node-pressure-eviction/
+- https://kubernetes.io/docs/tasks/administer-cluster/kubelet-config-file/
+based_on: [https://github.com/user-cube/seatrials-lab]

@@ -1,5 +1,6 @@
 title: Allow only the connections that are needed
 skills: [network-policies]
+also: {cka: [network-policies]}
 namespace: circus
 minutes: 9
 docs: [https://kubernetes.io/docs/concepts/services-networking/network-policies/]

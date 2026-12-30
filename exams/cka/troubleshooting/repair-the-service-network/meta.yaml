@@ -1,0 +1,9 @@
+title: Find out why new Services do not answer
+skills: [cluster-components, network-trouble]
+namespace: refinery
+minutes: 8
+own_cluster: true
+docs:
+- https://kubernetes.io/docs/tasks/debug/debug-application/debug-service/
+- https://kubernetes.io/docs/reference/command-line-tools-reference/kube-proxy/
+based_on: [https://github.com/runbook-cloud/sevzero]

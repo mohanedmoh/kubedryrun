@@ -1,0 +1,75 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: tickets
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: tickets
+      release: stable
+  template:
+    metadata:
+      labels:
+        app: tickets
+        release: stable
+    spec:
+      terminationGracePeriodSeconds: 1
+      containers:
+      - name: httpd
+        image: busybox:1.37
+        command: [sh, -c, "mkdir /www && echo 'Tonight: the Blue Quartet' > /www/index.html && exec httpd -f -p 80 -h /www"]
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: tickets
+spec:
+  selector:
+    app: tickets
+  ports:
+  - port: 80
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: tickets-trial
+spec:
+  selector:
+    matchLabels:
+      app: tickets
+      release: trial
+  template:
+    metadata:
+      labels:
+        app: tickets
+        release: trial
+    spec:
+      terminationGracePeriodSeconds: 1
+      containers:
+      - name: httpd
+        image: busybox:1.37
+        command: [sh, -c, "mkdir /www && echo 'Tonight: the trial' > /www/index.html && exec httpd -f -p 8000 -h /www"]
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: tickets-trial
+spec:
+  selector:
+    app: tickets
+    release: trial
+  ports:
+  - port: 80
+    targetPort: 8000
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: guest
+spec:
+  terminationGracePeriodSeconds: 1
+  containers:
+  - name: shell
+    image: busybox:1.37
+    command: [sleep, infinity]

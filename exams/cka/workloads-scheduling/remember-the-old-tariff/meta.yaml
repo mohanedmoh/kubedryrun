@@ -1,0 +1,9 @@
+title: Find the value that a Pod still uses
+skills: [application-settings]
+also: {ckad: [config-maps]}
+namespace: taxi
+minutes: 4
+docs:
+- https://kubernetes.io/docs/concepts/configuration/configmap/
+- https://kubernetes.io/docs/tasks/configure-pod-container/configure-pod-configmap/
+based_on: [https://github.com/runbook-cloud/sevzero]
