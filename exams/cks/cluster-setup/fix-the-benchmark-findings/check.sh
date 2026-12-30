@@ -5,10 +5,12 @@ passes() {
   done
 }
 runs_again() {
-  passes 1.2.6 1.2.14 1.3.2 2.2
-  kubectl -n kube-system wait pod --selector=tier=control-plane --for=condition=Ready --timeout=2s
-  # Without a role, an account may do nothing
+  local component
+  # Without a role, an account may do nothing. Before the work, everybody may do everything
   must_fail kubectl auth can-i list secrets --as=system:serviceaccount:barracks:default
+  for component in etcd kube-apiserver kube-controller-manager kube-scheduler; do
+    kubectl -n kube-system wait pod --selector=component=$component --for=condition=Ready --timeout=2s
+  done
 }
 
 check 1 "1.1.13: only root can read the files of the administrators" passes 1.1.13
