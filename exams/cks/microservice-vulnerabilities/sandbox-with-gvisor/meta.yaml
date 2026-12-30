@@ -1,0 +1,10 @@
+title: Give the programs of strangers a kernel of their own
+skills: [isolation]
+namespace: menagerie
+minutes: 10
+own_cluster: true
+docs:
+- https://kubernetes.io/docs/concepts/containers/runtime-class/
+based_on:
+- https://github.com/stephrobert/kubernetes-dsoxlab-training
+- https://github.com/runbook-cloud/sevzero
