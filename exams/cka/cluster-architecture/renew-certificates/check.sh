@@ -1,3 +1,5 @@
+cd /etc/kubernetes || exit
+
 ends() { date -u -d "$1" +%Y-%m-%dT%H:%M; }
 # kubeadm prints no seconds and the time zone at the end
 old_end() {
@@ -8,22 +10,29 @@ old_end() {
 }
 # Their dates do not tell, because kubeadm lets a new certificate begin five minutes ago
 all_are_new() {
-  local file old
-  old=$(sha256sum --check /var/lib/kubedryrun/certificates 2>/dev/null) || true
-  for file in apiserver apiserver-kubelet-client apiserver-etcd-client front-proxy-client etcd/server etcd/peer etcd/healthcheck-client; do
-    openssl x509 -in "/etc/kubernetes/pki/$file.crt" -noout -checkend 0
-    ! grep -qx "/etc/kubernetes/pki/$file.crt: OK" <<< "$old" || { echo "$file.crt is still the old one"; return 1; }
+  local file same
+  same=$(sha256sum --check /var/lib/kubedryrun/certificates 2>/dev/null) || true
+  for file in pki/{apiserver,apiserver-kubelet-client,apiserver-etcd-client,front-proxy-client}.crt \
+    pki/etcd/{server,peer,healthcheck-client}.crt ./{admin,controller-manager,scheduler}.conf; do
+    [[ -s $file ]] || { echo "/etc/kubernetes/$file is missing"; return 1; }
+    ! grep -qx "$file: OK" <<< "$same" || { echo "$file still has the old certificate"; return 1; }
   done
 }
+# Not every program notices a new file, so kubeadm asks for a restart of all four. Who is younger than the file has read it
 is_used() {
-  local file served
+  local program file started
   all_are_new
-  file=$(openssl x509 -in /etc/kubernetes/pki/apiserver.crt -noout -serial)
-  served=$(openssl s_client -connect 127.0.0.1:6443 </dev/null 2>/dev/null | openssl x509 -noout -serial)
-  [[ $file == "$served" ]] || { echo "the API server still uses its old certificate"; return 1; }
+  while read -r program file; do
+    started=$(crictl ps --name "^$program\$" --output json | jq '[.containers[].createdAt | tonumber / 1e9] | max // 0 | floor')
+    ((started)) || { echo "$program is not running"; return 1; }
+    ((started >= $(stat -c %Y "$file"))) || { echo "$program has been running since before $file was renewed"; return 1; }
+  done <<< 'kube-apiserver pki/apiserver.crt
+etcd pki/etcd/server.crt
+kube-controller-manager controller-manager.conf
+kube-scheduler scheduler.conf'
   kubectl get --raw=/readyz
 }
 
 check 1 "The end of the old certificate" old_end
 check 3 "The certificates are new" all_are_new
-WITHIN=60 check 3 "The API server uses the new one" is_used
+WITHIN=60 check 3 "All four programs use the new ones" is_used
