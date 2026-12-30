@@ -16,9 +16,11 @@ if TYPE_CHECKING:
 SAVED = "/var/lib/kubedryrun"
 PATIENCE = 120  # seconds until everything must run again
 
-# Docker mounts these three itself. The Pods of the kubelet have mounts too, and it makes them again.
+# Docker mounts the first three itself. Without etc/ssh, those who are logged in stay logged in. The Pods of
+# the kubelet have mounts too, and it makes them again.
 FILES = "etc var/lib/kubelet $([ ! -d var/lib/etcd ] || echo var/lib/etcd)"
-WITHOUT = "--exclude=etc/hosts --exclude=etc/hostname --exclude=etc/resolv.conf --exclude=var/lib/kubelet/pods"
+WITHOUT = "--exclude=etc/hosts --exclude=etc/hostname --exclude=etc/resolv.conf --exclude=etc/ssh --exclude=var/lib/kubelet/pods"
+LIST = "find etc -path etc/ssh -prune -o -print | sort"
 
 STOP = """
 systemctl stop kubelet
@@ -34,7 +36,7 @@ set -eo pipefail
 mkdir -p {SAVED}
 cd /
 tar -cSf {SAVED}/files.tar {WITHOUT} {FILES}
-find etc | sort > {SAVED}/etc
+{LIST} > {SAVED}/etc
 ls var/lib | sort > {SAVED}/lib
 """
 
@@ -42,7 +44,7 @@ ls var/lib | sort > {SAVED}/lib
 UNPACK = f"""
 systemctl stop kubelet
 cd /
-find etc | sort | comm -23 - {SAVED}/etc | tac | xargs -r -d '\\n' rm -df
+{LIST} | comm -23 - {SAVED}/etc | tac | xargs -r -d '\\n' rm -df
 tar -xf {SAVED}/files.tar etc
 systemctl daemon-reload
 {STOP}

@@ -74,7 +74,8 @@ class Page:
         exam = self.session.exam
         # Only what a candidate may know: no names, no titles, no checks and no solutions
         tasks = [
-            {"number": task.number, "host": task.host, "question": question(task.scenario)} for task in self.session.tasks
+            {"number": t.number, "host": t.host, "own": t.scenario.own_cluster, "question": question(t.scenario)}
+            for t in self.session.tasks
         ]
         data = {"mode": "exam", "tasks": tasks, "state": self.state()}
         return self.work_page(exam.title, data, exam.docs)

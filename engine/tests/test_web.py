@@ -192,6 +192,12 @@ def test_a_reset_says_what_it_left_alone(client, page, monkeypatch):
     assert answer.status_code == 200 and answer.json()["strays"] == ["Pod stray in default"]
 
 
+def test_the_page_knows_which_reset_stops_the_clock(client, page):
+    page.session.tasks[0].scenario = replace(page.session.tasks[0].scenario, own_cluster=True)
+    text = client.get("/").text
+    assert text.count('"own": true') == 1 and text.count('"own": false') == 1
+
+
 def test_a_reset_that_gets_stuck_offers_a_new_cluster(client, page, monkeypatch):
     def stuck(*args):
         raise Stuck("Pod x cannot be removed from tea01.")

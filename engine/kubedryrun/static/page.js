@@ -134,9 +134,10 @@ async function follow() {
 // --- the exam ---
 
 async function reset() {
-  const text =
-    "This deletes your work on this task. The other tasks keep theirs, and the clock keeps running. " +
-    "The real exam has no button for this, as far as we know.";
+  const clock = data.tasks[current - 1].own
+    ? "This task has a cluster of its own. It is put back in about half a minute, and the clock stops for that time. "
+    : "The other tasks keep theirs, and the clock keeps running. ";
+  const text = `This deletes your work on this task. ${clock}The real exam has no button for this, as far as we know.`;
   if (!(await ask(`Start task ${current} again?`, text, "Start again", "Keep my work"))) return;
   const found = await busy($("#reset"), "Starting again", () => post(`/reset/${current}`));
   if (found?.strays?.length) {

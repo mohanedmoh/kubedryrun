@@ -52,10 +52,12 @@ def test_a_second_ensure_reuses_it_even_if_it_is_broken(exam, own):
 )
 def test_whatever_is_broken_it_is_put_back(own, damage):
     before = own.identity()
+    own.do("echo key > /etc/ssh/candidate_keys")  # what lets the page log in
     own.run(damage, env={"WORKER": own.nodes[1]}, timeout=90)
     own.run("kubeadm reset --force; echo net.ipv4.ip_forward=0 > /etc/sysctl.d/new.conf", node=own.nodes[1], timeout=90)
     assert state.restore(own)
     assert changes(own) == [] and own.identity() == before
+    assert own.do("cat /etc/ssh/candidate_keys") == "key\n"
     for node in own.nodes:
         assert own.run("ls /etc/kubernetes/manifests/new.yaml /etc/sysctl.d/new.conf /var/lib/etcd-new", node=node).out == ""
     # A Pod on each node, and a name that CoreDNS must know: everything takes part in this
