@@ -6,12 +6,13 @@ old_end() {
   found=$(grep -oE '[A-Z][a-z]{2} +[0-9]{1,2},? +[0-9:, ]+.*(GMT|UTC)' /opt/course/clockwork/ends.txt | head -n 1)
   [[ $(ends "${found//,/}") == "$(ends "$old")" ]] || { echo "'$found' is not the end of the old certificate"; return 1; }
 }
-begins() { date -d "$(openssl x509 -noout -startdate | cut -d= -f2)" +%s; }
+# Their dates do not tell, because kubeadm lets a new certificate begin five minutes ago
 all_are_new() {
-  local file made
-  made=$(date -d "$(kubectl get namespace clockwork -o jsonpath='{.metadata.creationTimestamp}')" +%s)
+  local file old
+  old=$(sha256sum --check /var/lib/kubedryrun/certificates 2>/dev/null) || true
   for file in apiserver apiserver-kubelet-client apiserver-etcd-client front-proxy-client etcd/server etcd/peer etcd/healthcheck-client; do
-    (($(begins < "/etc/kubernetes/pki/$file.crt") >= made)) || { echo "$file.crt is still the old one"; return 1; }
+    openssl x509 -in "/etc/kubernetes/pki/$file.crt" -noout -checkend 0
+    ! grep -qx "/etc/kubernetes/pki/$file.crt: OK" <<< "$old" || { echo "$file.crt is still the old one"; return 1; }
   done
 }
 is_used() {

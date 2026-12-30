@@ -9,5 +9,7 @@ echo "$join"
 ssh worker "sudo $join --ignore-preflight-errors=SystemVerification"
 ssh worker sudo systemctl enable kubelet
 
+# The kubelet needs a moment to register the node
+until kubectl get node -l '!node-role.kubernetes.io/control-plane' -o name | grep node; do sleep 1; done
 node=$(kubectl get node -l '!node-role.kubernetes.io/control-plane' -o name)
 kubectl label "$node" disk=ssd

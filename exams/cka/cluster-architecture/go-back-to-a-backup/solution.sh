@@ -15,4 +15,4 @@ sudo mv /var/lib/etcd-new/member /var/lib/etcd/
 sudo mv /etc/kubernetes/stopped/* /etc/kubernetes/manifests/
 until kubectl get --raw=/readyz; do sleep 1; done
 # These two still remember the newer state
-sudo crictl ps --quiet --name 'kube-controller-manager|kube-scheduler' | xargs sudo crictl stop
+sudo crictl ps --quiet --name 'kube-controller-manager|kube-scheduler' | xargs sudo crictl --timeout 30s stop

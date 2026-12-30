@@ -1,11 +1,13 @@
 revision() { etcdutl snapshot status "$1" --write-out=json | jq .revision; }
+# The ConfigMap "visitors" was made after the backup. So it is in the present state, and gone after going back
 saved() {
   local before now
   before=$(revision /opt/course/bookshop/before.db)
   now=$(revision /opt/course/bookshop/now.db)
   ((now > before)) || { echo "now.db is not newer than before.db"; return 1; }
+  grep -qaF /registry/configmaps/bookshop/visitors /opt/course/bookshop/now.db ||
+    { echo "now.db does not have the state from before you went back"; return 1; }
 }
-# "visitors" is newer than the backup, so it must be gone
 went_back() {
   local made
   field configmap/prices '{.data.atlas}' 38
