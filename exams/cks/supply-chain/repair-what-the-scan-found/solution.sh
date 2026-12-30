@@ -1,4 +1,4 @@
-# KubeLinter says for each problem what to do about it. The program writes to /srv, so this becomes a volume
+# KubeLinter says for each problem what to do about it. The program writes to /var/www, so this becomes a volume
 cat > /opt/course/scaffold/planks.yaml <<'YAML'
 apiVersion: apps/v1
 kind: Deployment
@@ -18,7 +18,7 @@ spec:
       containers:
       - name: web
         image: busybox:1.37
-        command: [sh, -c, "echo 12 planks > /srv/index.html; exec httpd -f -p 8080 -h /srv"]
+        command: [sh, -c, "echo 12 planks > /var/www/index.html; exec httpd -f -p 8080 -h /var/www"]
         ports:
         - containerPort: 8080
         readinessProbe:
@@ -40,7 +40,7 @@ spec:
             drop: [ALL]
         volumeMounts:
         - name: page
-          mountPath: /srv
+          mountPath: /var/www
       volumes:
       - name: page
         emptyDir: {}
