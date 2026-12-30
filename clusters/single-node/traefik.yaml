@@ -86,7 +86,8 @@ spec:
       priorityClassName: system-cluster-critical
       containers:
       - name: traefik
-        image: traefik:v3.8.3
+        # Not 3.8 yet: there, a Gateway takes requests away from an Ingress, https://github.com/traefik/traefik/issues/14386
+        image: traefik:v3.7.23
         args:
         - --providers.kubernetesingressnginx=true
         - --providers.kubernetesgateway=true

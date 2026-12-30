@@ -126,6 +126,50 @@ END
     assert "route 200" in out, out
 
 
+def test_a_gateway_with_a_host_leaves_ingresses_alone(host):
+    """Traefik 3.8 gives a Gateway for all hosts more weight with every host that another one has."""
+    script = """
+        set -e
+        kubectl create namespace nethost
+        kubectl create deployment web --image=nginx:1.29-alpine
+        kubectl create service clusterip web --tcp=8080:80
+        kubectl create ingress web --class=nginx --rule='nethost.localhost/*=web:8080'
+        kubectl apply -f - <<'END'
+apiVersion: gateway.networking.k8s.io/v1
+kind: Gateway
+metadata: {name: every-host}
+spec:
+  gatewayClassName: traefik
+  listeners: [{name: http, port: 80, protocol: HTTP}]
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: Gateway
+metadata: {name: one-host}
+spec:
+  gatewayClassName: traefik
+  listeners: [{name: http, port: 80, protocol: HTTP, hostname: a-longer-name.nethost.localhost}]
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata: {name: web}
+spec:
+  parentRefs: [{name: every-host}, {name: one-host}]
+  hostnames: [a-longer-name.nethost.localhost]
+  rules: [{backendRefs: [{name: web, port: 8080}]}]
+END
+        kubectl rollout status deployment/web --timeout=90s
+        kubectl wait gateway --all --for=condition=Programmed --timeout=20s
+        for page in a-longer-name.nethost.localhost nethost.localhost; do
+          for i in $(seq 20); do curl -sf -o /dev/null http://$page && break; sleep 0.5; done
+          curl -s -o /dev/null -w "$page %{http_code}\\n" http://$page
+        done"""
+    try:
+        out = host.do(script, namespace="nethost", timeout=150)
+    finally:
+        host.run("kubectl delete namespace nethost --ignore-not-found", timeout=120)
+    assert out.endswith("a-longer-name.nethost.localhost 200\nnethost.localhost 200\n"), out
+
+
 def test_all_tasks_of_an_exam_fit_on_the_node(host):
     """Kubernetes allows 110 Pods, and all CKA questions at once need 109."""
     assert int(host.do("kubectl get node -o jsonpath='{.items[0].status.allocatable.pods}'")) == 200
