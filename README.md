@@ -6,6 +6,8 @@ An exam opens in your browser: the question on the left, a terminal on the right
 
 There are 24 questions so far, at least one for every skill in the official curriculum. An exam takes 16 of them and starts with those that you have not tried, so a second exam repeats at least eight. [Yours](#add-a-question) could be the next one.
 
+⭐ **If kubedryrun is useful to you, [star it on GitHub](https://github.com/mohanedmoh/kubedryrun).** It helps other people find it, and any of them can add a question.
+
 ![An exam: the question on the left, a terminal on the right, and the time that is left](docs/pictures/exam.png)
 
 ## Start
