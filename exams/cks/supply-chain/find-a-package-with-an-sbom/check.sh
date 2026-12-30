@@ -6,8 +6,10 @@ is_spdx() {
 }
 right_version() {
   local wanted
-  wanted=$(version)
-  [[ $(tr -d ' \r\n' < $folder/version.txt) == "$wanted" ]] || { echo "The file has $(cat $folder/version.txt)"; return 1; }
+  # As the package manager of the image has it, from the copy that nobody has changed
+  wanted=$(tar -xOf /var/lib/kubedryrun/warehouse/manual.tar layer.tar | tar -xOf - --wildcards '*lib/apk/db/installed' |
+    awk '/^P:pcre$/ {found = 1} found && /^V:/ {print substr($0, 3); found = 0}')
+  [[ -n $wanted && $(tr -d ' \r\n' < $folder/version.txt) == "$wanted" ]] || { echo "The file has $(cat $folder/version.txt)"; return 1; }
 }
 the_others_run() {
   field deployment/manual '{.spec.replicas}' 0
