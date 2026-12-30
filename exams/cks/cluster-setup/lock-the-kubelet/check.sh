@@ -1,4 +1,4 @@
-kubelet=$(ssh worker hostname -i | cut -d ' ' -f 1)
+kubelet=$(kubectl get node -l '!node-role.kubernetes.io/control-plane' -o jsonpath='{.items[0].status.addresses[?(@.type=="InternalIP")].address}')
 asked() { curl -sk --max-time 3 -o /dev/null -w '%{http_code}\n' "$@" "https://$kubelet:10250/pods"; }
 strangers() { prints '^401$' asked; }
 others_need_a_right() {
