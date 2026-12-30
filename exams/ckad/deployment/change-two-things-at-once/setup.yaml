@@ -1,0 +1,18 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: machines
+spec:
+  replicas: 3
+  selector:
+    matchLabels:
+      app: machines
+  template:
+    metadata:
+      labels:
+        app: machines
+    spec:
+      terminationGracePeriodSeconds: 1
+      containers:
+      - name: nginx
+        image: nginx:1.28-alpine

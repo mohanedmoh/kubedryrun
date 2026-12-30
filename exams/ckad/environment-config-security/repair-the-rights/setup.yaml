@@ -1,0 +1,60 @@
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: cheese
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: cheese
+rules:
+- apiGroups: [""]
+  resources: [deployments]
+  verbs: [list]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: cheese
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: cheese
+subjects:
+- kind: ServiceAccount
+  name: default
+  namespace: dairy
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: cheese
+spec:
+  selector:
+    matchLabels:
+      app: cheese
+  template:
+    metadata:
+      labels:
+        app: cheese
+    spec:
+      serviceAccountName: cheese
+      terminationGracePeriodSeconds: 1
+      containers:
+      - name: cheese
+        image: busybox:1.37
+        command:
+        - sh
+        - -c
+        - |
+          folder=/var/run/secrets/kubernetes.io/serviceaccount
+          while true; do
+            if wget -qO /tmp/answer -T 3 --no-check-certificate --header "Authorization: Bearer $(cat $folder/token)" \
+              https://kubernetes.default.svc/apis/apps/v1/namespaces/dairy/deployments 2>/tmp/error; then
+              echo "I can see the Deployments"
+            elif grep -q 403 /tmp/error; then
+              # This is what the API server answers, but this wget does not show it
+              echo 'error: deployments.apps is forbidden: User "system:serviceaccount:dairy:cheese" cannot list resource "deployments" in API group "apps" in the namespace "dairy"'
+            fi
+            sleep 2
+          done

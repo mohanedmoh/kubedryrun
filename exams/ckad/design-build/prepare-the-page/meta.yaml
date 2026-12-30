@@ -1,0 +1,8 @@
+title: Write a page before the web server starts
+skills: [multi-container, volumes]
+namespace: toyshop
+minutes: 7
+docs:
+- https://kubernetes.io/docs/concepts/workloads/pods/init-containers/
+- https://kubernetes.io/docs/tasks/configure-pod-container/configure-pod-initialization/
+based_on: [https://github.com/dgkanatsios/CKAD-exercises]

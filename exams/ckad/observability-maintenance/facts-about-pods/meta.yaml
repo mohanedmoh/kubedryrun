@@ -1,0 +1,9 @@
+title: Get facts out of the cluster
+skills: [cli-monitoring]
+namespace: school
+minutes: 5
+docs:
+- https://kubernetes.io/docs/reference/kubectl/jsonpath/
+- https://kubernetes.io/docs/reference/kubectl/quick-reference/
+- https://kubernetes.io/docs/reference/kubectl/generated/kubectl_cp/
+based_on: [https://github.com/jamesbuckett/ckad-questions, https://github.com/dgkanatsios/CKAD-exercises]

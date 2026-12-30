@@ -1,0 +1,8 @@
+title: Change a Secret that cannot be changed
+skills: [secrets]
+namespace: bank
+minutes: 7
+docs:
+- https://kubernetes.io/docs/concepts/configuration/secret/
+- https://kubernetes.io/docs/tasks/inject-data-application/distribute-credentials-secure/
+based_on: [https://github.com/jamesbuckett/ckad-questions, https://github.com/dgkanatsios/CKAD-exercises]

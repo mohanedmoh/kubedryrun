@@ -1,0 +1,8 @@
+title: Two applications under one address
+skills: [ingress]
+namespace: seaside
+minutes: 6
+docs:
+- https://kubernetes.io/docs/concepts/services-networking/ingress/
+- https://kubernetes.io/docs/reference/kubectl/generated/kubectl_create/kubectl_create_ingress/
+based_on: [https://github.com/PSamardzhiev/CKAD-MockExam, https://github.com/jamesbuckett/ckad-questions]

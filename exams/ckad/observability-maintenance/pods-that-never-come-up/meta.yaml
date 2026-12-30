@@ -1,0 +1,9 @@
+title: Find out why a ReplicaSet has no ready Pods
+skills: [debugging]
+namespace: tannery
+minutes: 5
+starts_broken: true
+docs:
+- https://kubernetes.io/docs/concepts/workloads/controllers/replicaset/
+- https://kubernetes.io/docs/tasks/debug/debug-application/debug-pods/
+based_on: [https://github.com/PSamardzhiev/CKAD-MockExam, https://github.com/dgkanatsios/CKAD-exercises]

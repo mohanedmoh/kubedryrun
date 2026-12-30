@@ -1,0 +1,7 @@
+title: Watch an application that has no web page
+skills: [probes]
+namespace: aqueduct
+minutes: 7
+docs:
+- https://kubernetes.io/docs/tasks/configure-pod-container/configure-liveness-readiness-startup-probes/
+based_on: [https://github.com/dgkanatsios/CKAD-exercises, https://github.com/PSamardzhiev/CKAD-MockExam]

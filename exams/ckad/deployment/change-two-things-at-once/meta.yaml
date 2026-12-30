@@ -1,0 +1,8 @@
+title: Two changes, one rollout
+skills: [rollouts]
+namespace: laundry
+minutes: 5
+docs:
+- https://kubernetes.io/docs/concepts/workloads/controllers/deployment/#pausing-and-resuming-a-deployment
+- https://kubernetes.io/docs/reference/kubectl/generated/kubectl_rollout/
+based_on: [https://github.com/dgkanatsios/CKAD-exercises]
