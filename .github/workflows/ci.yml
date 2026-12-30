@@ -41,7 +41,7 @@ jobs:
       id: tests
       run: printf '%s\n' engine/tests/cluster/test_*.py | jq -Rnr '"files=\([inputs])"' | tee -a "$GITHUB_OUTPUT"
 
-  # Every group of scenarios gets a machine of its own
+  # Every group of scenarios gets a machine of its own, with one cluster
   prove:
     needs: quick
     if: needs.quick.outputs.scenarios != '[]'
@@ -55,6 +55,7 @@ jobs:
     - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       with:
         persist-credentials: false
+    - run: sudo sysctl -w fs.inotify.max_user_instances=512 # a cluster with two nodes needs almost all of the usual 128
     - run: |
         # shellcheck disable=SC2086 # several names
         ./dryrun test $NAMES

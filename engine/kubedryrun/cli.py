@@ -303,7 +303,7 @@ def affected(args):
     from .scenarios import SHARED, affected, groups
 
     print("engine=" + ("true" if any(path.startswith(SHARED) for path in args) else "false"))
-    print("scenarios=" + json.dumps([" ".join(group) for group in groups(affected(args), 4)]))
+    print("scenarios=" + json.dumps([" ".join(group) for group in groups(affected(args))]))
 
 
 @command(("images", "for CI: prepare the images for the clusters and the terminal"))

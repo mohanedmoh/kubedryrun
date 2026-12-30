@@ -113,5 +113,5 @@ def test_test_proves_it_once_alone_and_with_every_exam_together(both, monkeypatc
 
 
 def test_a_change_to_it_is_proven_once(cafe):
-    assert affected([f"exams/{META}"], cafe) == ["boil-water"]
+    assert [scenario.name for scenario in affected([f"exams/{META}"], cafe)] == ["boil-water"]
     assert affected(["exams/cafe/exam.yaml"], cafe) == []  # it is proven in its own exam

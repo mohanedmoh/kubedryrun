@@ -1,3 +1,5 @@
+from types import SimpleNamespace
+
 import pytest
 
 from kubedryrun import Problem
@@ -133,10 +135,22 @@ def test_a_check_needs_points_a_title_and_a_command(script):
     ],
 )
 def test_which_scenarios_a_change_affects(exams, paths, expected):
-    assert affected(paths, exams) == expected
+    assert [scenario.name for scenario in affected(paths, exams)] == expected
+
+
+def some(names: str, exam="demo", own=False) -> list:
+    return [SimpleNamespace(name=name, exam=exam, own_cluster=own) for name in names]
 
 
 def test_scenarios_are_split_into_groups_of_about_the_same_size():
-    assert groups(list("abcdefghij"), 4) == [list("aei"), list("bfj"), list("cg"), list("dh")]
-    assert groups(["a"], 4) == [["a"]]
-    assert groups([], 4) == []
+    assert groups(some("abcdefghi")) == [list("acegi"), list("bdfh")]
+    assert groups(some("a")) == [["a"]]
+    assert groups([]) == []
+
+
+def test_all_scenarios_of_a_group_use_the_same_cluster():
+    assert groups(some("ab") + some("cd", exam="other") + some("e") + some("f", own=True)) == [["a", "b", "e"], ["c", "d"], ["f"]]
+
+
+def test_scenarios_that_break_their_cluster_take_longer_so_their_groups_are_smaller():
+    assert groups(some("abcdefgh", own=True)) == [list("aceg"), list("bdfh")]

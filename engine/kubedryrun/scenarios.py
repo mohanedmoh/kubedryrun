@@ -1,6 +1,7 @@
 """A scenario is a folder: exams/<exam>/<domain>/<name>/."""
 
 import difflib
+import math
 import re
 from collections.abc import Callable, Iterator
 from contextlib import suppress
@@ -154,9 +155,9 @@ SHARED = (
 HARMLESS = ("engine/tests/", "engine/template/")
 
 
-def affected(paths: list[str], folder: Path | None = None) -> list[str]:
+def affected(paths: list[str], folder: Path | None = None) -> list[Scenario]:
     """The scenarios that must be proven again after a change to these files, relative to the repo."""
-    names = []
+    found = []
     for key in exams.all_exams(folder):
         for scenario in load_scenarios(load_exam(key, folder), lambda _: None):
             own = f"exams/{key}/{scenario.domain}/{scenario.name}/"
@@ -165,13 +166,20 @@ def affected(paths: list[str], folder: Path | None = None) -> list[str]:
                 or (path.startswith(SHARED) and not path.startswith(HARMLESS))
                 for path in paths
             ):
-                names.append(scenario.name)
-    return names
+                found.append(scenario)
+    return found
 
 
-def groups(names: list[str], most: int) -> list[list[str]]:
-    """Splits the scenarios, so that several clusters can work at the same time."""
-    return [names[start::most] for start in range(min(most, len(names)))]
+def groups(scenarios: list[Scenario]) -> list[list[str]]:
+    """Splits the scenarios over several machines. A machine makes one cluster only, as that takes longer than a proof."""
+    names: dict[tuple, list[str]] = {}
+    for scenario in scenarios:
+        names.setdefault((scenario.exam, scenario.own_cluster), []).append(scenario.name)
+    found = []
+    for (_, own), some in names.items():
+        machines = math.ceil(len(some) / (4 if own else 8))
+        found += [some[start::machines] for start in range(machines)]
+    return found
 
 
 def read_checks(text: str) -> list[Check]:
