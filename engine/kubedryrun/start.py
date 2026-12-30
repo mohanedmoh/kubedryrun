@@ -112,6 +112,7 @@ def waits_for(item: dict, broken: bool) -> str | None:
             reason = next(filter(None, states), None)
             return f"{what} is not ready" + (f" ({reason})" if reason else "")
         begun = states and not {"ContainerCreating", "PodInitializing"} & set(states)
+        begun = begun or any(holds_up(c["state"]) for c in status.get("initContainerStatuses", []))
         return None if begun or conditions.get("PodScheduled") == "False" else f"{what} is still starting"
 
     if item["kind"] == "DaemonSet":
@@ -125,6 +126,14 @@ def waits_for(item: dict, broken: bool) -> str | None:
         begun = seen and (there >= wanted or conditions.get("ReplicaFailure") == "True")
         return None if begun else f"{what} is still starting"
     return None if seen and there == ready == wanted else f"{what} is not ready"
+
+
+def holds_up(state: dict) -> bool:
+    """An init container that fails or never ends. As long as it does, the others only say PodInitializing."""
+    if "running" in state:
+        return age(state["running"].get("startedAt")) >= 3
+    reason = state.get("waiting", {}).get("reason", "PodInitializing")
+    return state.get("terminated", {}).get("exitCode", 0) != 0 or reason not in ("ContainerCreating", "PodInitializing")
 
 
 def age(moment: str | None) -> float:
