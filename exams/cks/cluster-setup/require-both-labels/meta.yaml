@@ -1,0 +1,5 @@
+title: Both the namespace and the Pod must fit
+skills: [cluster-access]
+namespace: citadel
+minutes: 8
+docs: [https://kubernetes.io/docs/concepts/services-networking/network-policies/]

@@ -1,0 +1,52 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: tours
+spec:
+  selector:
+    matchLabels:
+      app: tours
+  template:
+    metadata:
+      labels:
+        app: tours
+    spec:
+      terminationGracePeriodSeconds: 1
+      containers:
+      - name: web
+        image: busybox:1.37
+        command: [sh, -c, "mkdir /www && echo 'Boat trips at 10 and 14' > /www/index.html && exec httpd -f -p 80 -h /www"]
+        readinessProbe:
+          httpGet:
+            port: 80
+          periodSeconds: 1
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: tours
+spec:
+  selector:
+    app: tours
+  ports:
+  - port: 80
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: tours
+  annotations:
+    nginx.ingress.kubernetes.io/ssl-redirect: "false"
+spec:
+  ingressClassName: nginx
+  rules:
+  - host: boathouse.localhost
+    http:
+      paths:
+      - path: /
+        pathType: Prefix
+        backend:
+          service:
+            name: tours
+            port:
+              number: 80

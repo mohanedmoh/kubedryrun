@@ -1,0 +1,47 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: press
+spec:
+  selector:
+    matchLabels:
+      app: press
+  template:
+    metadata:
+      labels:
+        app: press
+    spec:
+      terminationGracePeriodSeconds: 1
+      initContainers:
+      - name: prepare
+        image: busybox:1.37
+        command: [sh, -c, "echo '40 coins' > /www/index.html"]
+        volumeMounts:
+        - name: www
+          mountPath: /www
+      containers:
+      - name: web
+        image: busybox:1.37
+        command: [httpd, -f, -p, "8080", -h, /www]
+        readinessProbe:
+          httpGet:
+            port: 8080
+          periodSeconds: 1
+        securityContext:
+          privileged: true
+        volumeMounts:
+        - name: www
+          mountPath: /www
+      volumes:
+      - name: www
+        emptyDir: {}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: press
+spec:
+  selector:
+    app: press
+  ports:
+  - port: 8080

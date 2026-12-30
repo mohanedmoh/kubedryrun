@@ -1,0 +1,7 @@
+title: Check programs before anybody installs them
+skills: [platform-binaries]
+namespace: customs
+minutes: 5
+docs:
+- https://kubernetes.io/docs/tasks/tools/install-kubectl-linux/
+- https://kubernetes.io/docs/concepts/security/supply-chain-security/

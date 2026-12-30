@@ -1,0 +1,7 @@
+title: Close the API server to people without a login
+skills: [api-access, least-rights]
+namespace: tollgate
+minutes: 7
+docs:
+- https://kubernetes.io/docs/reference/access-authn-authz/authentication/#anonymous-requests
+- https://kubernetes.io/docs/reference/access-authn-authz/rbac/

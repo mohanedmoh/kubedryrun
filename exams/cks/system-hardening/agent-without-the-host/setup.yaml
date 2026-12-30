@@ -1,0 +1,67 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: agent
+spec:
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: agent
+  template:
+    metadata:
+      labels:
+        app: agent
+    spec:
+      hostNetwork: true
+      hostPID: true
+      hostIPC: true
+      terminationGracePeriodSeconds: 1
+      containers:
+      - name: agent
+        image: busybox:1.37
+        command: [sh, -c, "mkdir -p /tmp/www && echo 'all quiet' > /tmp/www/index.html && exec httpd -f -p 9376 -h /tmp/www"]
+        ports:
+        - containerPort: 9376
+        readinessProbe:
+          httpGet:
+            port: 9376
+          periodSeconds: 1
+        securityContext:
+          privileged: true
+        volumeMounts:
+        - name: machine
+          mountPath: /machine
+      volumes:
+      - name: machine
+        hostPath:
+          path: /etc
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: agent
+spec:
+  selector:
+    app: agent
+  ports:
+  - port: 9376
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: desk
+spec:
+  selector:
+    matchLabels:
+      app: desk
+  template:
+    metadata:
+      labels:
+        app: desk
+    spec:
+      terminationGracePeriodSeconds: 1
+      containers:
+      - name: desk
+        image: busybox:1.37
+        command: [sleep, infinity]
