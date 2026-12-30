@@ -40,6 +40,7 @@ def test_an_object_of_the_original_cluster_never_belongs_to_a_scenario():
 def test_a_volume_belongs_to_the_scenario_of_its_claim():
     volume = Name("", "PersistentVolume", "", "pvc-1")
     assert reset.belongs(volume, {"spec": {"claimRef": {"namespace": "tea"}}}, "tea", ORIGINAL)
+    assert reset.belongs(volume, {"spec": {"claimRef": {"namespace": "tea-guests"}}}, "tea", ORIGINAL)
     assert not reset.belongs(volume, {"spec": {"claimRef": {"namespace": "cups"}}}, "tea", ORIGINAL)
 
 

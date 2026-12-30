@@ -121,7 +121,7 @@ def belongs(name: Name, item: dict, space: str, before: dict[Name, str]) -> bool
         return False
     if name.namespace and Name("", "Namespace", "", name.namespace) not in before:
         return inside(name.namespace, space)
-    if (item.get("spec", {}).get("claimRef") or {}).get("namespace") == space:
+    if inside((item.get("spec", {}).get("claimRef") or {}).get("namespace", ""), space):
         return True
     return bool(re.search(rf"(^|\.){re.escape(space)}([-.:]|$)", name.name))
 
