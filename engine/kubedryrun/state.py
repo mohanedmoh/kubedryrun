@@ -21,6 +21,7 @@ PATIENCE = 120  # seconds until everything must run again
 FILES = "etc var/lib/kubelet $([ ! -d var/lib/etcd ] || echo var/lib/etcd)"
 KEEP = "etc/hosts", "etc/hostname", "etc/resolv.conf", "etc/ssh", "etc/kubedryrun"
 WITHOUT = " ".join(f"--exclude={path}" for path in (*KEEP, "var/lib/kubelet/pods"))
+UNITS = "systemctl list-units --type=service,socket,timer,path --state=active,activating --plain --no-legend | cut -d' ' -f1 | sort"
 LIST = f"find etc {' '.join(f'-path {path} -prune -o' for path in KEEP)} -print | sort"
 
 STOP = """
@@ -39,7 +40,17 @@ cd /
 tar -cSf {SAVED}/files.tar {WITHOUT} {FILES}
 {LIST} > {SAVED}/etc
 ls var/lib | sort > {SAVED}/lib
+{UNITS} > {SAVED}/units
 cp /kind/old-ipv4 {SAVED}/address
+"""
+
+# A service goes on when its files are gone, so one that is new has to be stopped. Those of the system may come and go
+END_SERVICES = f"""
+{UNITS} | comm -23 - {SAVED}/units | while read -r unit; do
+  case $(systemctl show --property FragmentPath --value "$unit") in
+    /etc/* | "") systemctl stop "$unit" ;;
+  esac
+done
 """
 
 # Docker may give a machine another address when it starts again. Then kind repairs these files and the certificate
@@ -60,6 +71,7 @@ fi
 UNPACK = f"""
 systemctl stop kubelet
 cd /
+{END_SERVICES}
 {LIST} | comm -23 - {SAVED}/etc | tac | xargs -r -d '\\n' rm -df
 tar -xf {SAVED}/files.tar etc
 systemctl daemon-reload

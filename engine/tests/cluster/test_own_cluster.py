@@ -72,6 +72,23 @@ def test_whatever_is_broken_it_is_put_back(exam, own, damage):
         for i in $(seq 5); do kubectl exec deployment/web -- wget -qO- -T2 http://web/passwd && exit; done; exit 1""", timeout=90)
 
 
+def test_a_service_that_is_new_is_stopped(own):
+    """Also one whose files somebody has deleted, because its program goes on without them."""
+    own.do("""
+        set -e
+        cd /etc/systemd/system
+        for number in 1 2; do
+          printf "[Service]\\nExecStart=/bin/sleep 777$number\\n[Install]\\nWantedBy=multi-user.target\\n" > new-$number.service
+          systemctl enable --now new-$number.service
+        done
+        rm new-2.service multi-user.target.wants/new-2.service
+        systemctl daemon-reload""")
+    running = "pgrep -af '^/bin/sleep 777[12]$' | cut -d' ' -f2-"
+    assert own.do(running).splitlines() == ["/bin/sleep 7771", "/bin/sleep 7772"]
+    assert state.restore(own)
+    assert own.run(running).out == ""
+
+
 def test_it_is_put_back_after_its_machines_got_other_addresses(own):
     def address(node):
         return hosts.docker("inspect", "-f", "{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}", node)
