@@ -155,11 +155,9 @@ Resetting such a task puts back its whole cluster, and the clock stops for that 
 
 All three exams share the same setup: 2 hours, 15 to 20 tasks, `ssh` to a host per task. The CKS needed no new kind of host. Its tasks about the API server, the kubelet, etcd or a whole node get a cluster of their own, as in the CKA.
 
-What it does need is tools: kube-bench, bom, KubeLinter, Falco and Istio. The images do not have them, because everybody would have to download them. A question that needs one gets it in its `prepare.sh`, with a fixed version and checksum, and the host keeps it for the next time.
+What it does need is tools: kube-bench, bom, KubeLinter, Falco, gVisor and Istio. The images do not have them, because everybody would have to download them. A question that needs one gets it in its `prepare.sh`, with a fixed version and checksum, and the host keeps it for the next time.
 
 Falco loads small programs into the Linux kernel, and there is only one kernel for all containers. They see the processes of the whole machine, and they are gone as soon as Falco stops. Putting back the cluster stops it.
-
-Another runtime for containers is part of the curriculum too. The clusters of kind have a second one, which is the usual runtime under another name. That is enough to practise with a RuntimeClass.
 
 ### What the CKS leaves out
 
@@ -167,7 +165,6 @@ Another runtime for containers is part of the curriculum too. The clusters of ki
 |---|---|
 | AppArmor | Its profiles are loaded into the kernel of your own machine, and Docker Desktop has no AppArmor. Seccomp profiles only belong to a Pod, so there is a question about them |
 | Cilium | It needs a cluster with another network. Istio takes care of encryption between Pods |
-| gVisor | It is an emulated kernel of its own, and the RuntimeClass is the part that the exam asks for |
 | Scans for known vulnerabilities, for example with Trivy | Their database changes every day, and the right answer with it |
 | Cosign | It needs a registry or a public log. The question about signatures uses openssl |
 | Kubesec | It downloads a schema from the internet for every check. KubeLinter does not |
