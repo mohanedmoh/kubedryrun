@@ -1,5 +1,6 @@
 title: Open an application to the outside
 skills: [ingress, services]
+also: {cka: [ingress]}
 namespace: museum
 minutes: 7
 docs:

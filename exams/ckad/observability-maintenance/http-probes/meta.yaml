@@ -1,5 +1,6 @@
 title: Tell Kubernetes when an application is healthy
 skills: [probes]
+also: {cka: [self-healing]}
 namespace: clinic
 minutes: 7
 docs: [https://kubernetes.io/docs/tasks/configure-pod-container/configure-liveness-readiness-startup-probes/]

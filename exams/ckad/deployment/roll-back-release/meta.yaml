@@ -1,5 +1,6 @@
 title: Go back to the last working release
 skills: [rollouts]
+also: {cka: [application-updates]}
 namespace: cinema
 minutes: 5
 starts_broken: true

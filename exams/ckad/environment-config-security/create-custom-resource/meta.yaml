@@ -1,5 +1,6 @@
 title: Use a resource that somebody has added to the cluster
 skills: [custom-resources]
+also: {cka: [operators]}
 namespace: zoo
 minutes: 5
 docs:

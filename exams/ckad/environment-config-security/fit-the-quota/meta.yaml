@@ -1,5 +1,6 @@
 title: Find out why a Deployment gets no Pods
 skills: [quotas, resource-requirements]
+also: {cka: [scheduling]}
 namespace: nursery
 minutes: 7
 starts_broken: true

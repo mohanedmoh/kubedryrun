@@ -80,6 +80,14 @@ def test_one_result_counts_for_both(both, capsys):
     assert "Certified Coffee Maker: 1 of 1 scenarios solved" in progress.summary()
 
 
+def test_the_list_says_which_exam_it_is_about(both, capsys):
+    cli.main(["list"])
+    out = capsys.readouterr().out
+    assert out.startswith("Certified Coffee Maker\n\nBeans (40%)\n") and "\n\n\nCertified Tea Maker\n\nBoiling Water (60%)\n" in out
+    cli.main(["list", "--skill", "steaming"])
+    assert "Tea" not in capsys.readouterr().out
+
+
 def test_try_offers_it_only_once(both):
     progress.save(find("boil-water"), Grade([Result(False, 4, "a", "")], 4), run="r", mode="practice", seconds=1)
     assert [s.name for s in practice.choose([], True, None)] == ["boil-water"]

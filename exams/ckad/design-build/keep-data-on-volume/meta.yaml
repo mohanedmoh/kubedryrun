@@ -1,5 +1,6 @@
 title: Keep data when a Pod is replaced
 skills: [volumes]
+also: {cka: [persistent-volumes]}
 namespace: archive
 minutes: 6
 docs:

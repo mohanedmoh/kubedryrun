@@ -96,8 +96,9 @@ def unsolved(exam: Exam) -> list[Scenario]:
 
 def overview(skill: str | None = None) -> str:
     """The scenarios of every exam by domain, each with its last result."""
-    found, lines = attempts(), []
+    found, parts = attempts(), []
     for exam in map(load_exam, all_exams()):
+        lines: list[str] = []
         scenarios = counting_for(exam)
         shown = [s for s in scenarios if not skill or skill in s.skills]
         width = max((len(s.name) for s in shown), default=0)
@@ -112,7 +113,10 @@ def overview(skill: str | None = None) -> str:
             lines.append(f"\n{domain.title} ({domain.weight}%)")
             lines += [f"  {s.name:<{width}}  {s.title:<{titles}}  {standing(s, found)}" for s in mine]
             lines += [f"  No scenario yet: {text}" for text in missing]
-    return "\n".join(lines).strip("\n")
+        if lines:
+            title = [exam.title] if len(all_exams()) > 1 else []
+            parts.append("\n".join(title + lines).strip("\n"))
+    return "\n\n\n".join(parts)
 
 
 def summary() -> str:
