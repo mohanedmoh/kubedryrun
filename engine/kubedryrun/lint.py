@@ -71,8 +71,6 @@ def files(scenario: Scenario, exam: Exam) -> Iterator[Finding]:
     for path in sorted(scenario.path.iterdir()):
         if path.name.startswith(".") or path.name.endswith("~"):  # made by editors
             continue
-        if path.name == "prepare.sh" and not scenario.own_cluster:
-            yield error(path, "only a scenario with 'own_cluster: true' may have this file")
         if path.name in FILES or (path.name == "files" and path.is_dir()):
             continue
         if path.match("solution-*.sh") or path.match("wrong-*.sh"):

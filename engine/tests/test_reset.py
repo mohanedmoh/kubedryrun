@@ -23,6 +23,9 @@ ORIGINAL = {
         (Name("rbac.authorization.k8s.io", "ClusterRole", "", "teapot"), False),
         (Name("rbac.authorization.k8s.io", "ClusterRole", "", "green-tea"), False),
         (Name("", "ConfigMap", "cups", "tea"), False),  # in the namespace of another task
+        (Name("", "Namespace", "", "tea-guests"), True),
+        (Name("", "ConfigMap", "tea-guests", "water"), True),  # a second namespace of the same task
+        (Name("", "ConfigMap", "teapot", "water"), False),
     ],
 )
 def test_what_belongs_to_a_scenario(name, mine):

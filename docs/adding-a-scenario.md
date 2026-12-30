@@ -156,7 +156,7 @@ A check must stand on its own line, outside of `if`, loops and functions, becaus
 
 `./dryrun lint` checks most of these within a second.
 
-The namespace belongs to your scenario alone, and no other scenario may have a namespace whose name contains yours. If your scenario creates something outside its namespace, for example a ClusterRole, the name must start with the namespace: `kitchen-quota-reader`. For a custom resource definition, the group starts with it: `ovens.kitchen-quota.example.com`. This is how a single question can be reset during an exam. Only a `wrong-<name>.sh` may ignore this, because forgetting the namespace is a mistake worth testing.
+The namespace belongs to your scenario alone, and no other scenario may have a namespace whose name contains yours. If your scenario creates something outside its namespace, for example a ClusterRole, the name must start with the namespace: `kitchen-quota-reader`. For a custom resource definition, the group starts with it: `ovens.kitchen-quota.example.com`. A second namespace works the same way, and everything in `kitchen-quota-guests` belongs to your scenario too. This is how a single question can be reset during an exam. Only a `wrong-<name>.sh` may ignore this, because forgetting the namespace is a mistake worth testing.
 
 Hosts of an Ingress or an HTTPRoute contain the namespace and end with `.localhost`, for example `kitchen-quota.localhost`. Node ports are between 30000 and 32767, and every port is used by one scenario only.
 
@@ -172,6 +172,8 @@ Links in `docs` must go to pages that are allowed in the exam, and in every exam
 
 Files for the learner go into a folder `files/`. They are copied to `/opt/course/<namespace>/`, which is also the place for files that the learner has to write.
 
+Slow downloads, such as a program that the question needs, belong in a file `prepare.sh`. It runs as `root` before the setup and may take ten minutes. Keep what it downloads in `/var/lib/kubedryrun`, which stays when the host is cleaned or put back, let it download only what is missing, and compare the checksums. `upgrade-the-control-plane` does all of that.
+
 A question may ask the learner to create the namespace. In that case remove it in `setup.sh` with `kubectl delete namespace <namespace>`.
 
 Pods that ignore the stop signal, such as a shell with an endless loop, take 30 seconds to go away. During that time a check may still see the old Pod. Set `terminationGracePeriodSeconds: 1` for them.
@@ -183,8 +185,6 @@ With `own_cluster: true`, nothing else runs on the cluster of your question. It 
 After each answer the engine puts the cluster back from a saved state. That takes about 20 seconds and covers `/etc`, etcd and the files of the kubelet on both nodes. Programs in `/usr/bin` are not covered. If your question replaces some, copy the old ones to `/var/lib/kubedryrun/bin` first, and the engine puts them back too. If something else in `/usr` is damaged, only a new cluster helps, and `./dryrun test` tells you if that happened.
 
 `setup.yaml` is applied first, and its Pods get ready. After that `setup.sh` runs, which is the place to break something. Let it wait until the damage can be seen. Otherwise a check may pass on the untouched cluster, because Kubernetes has not noticed yet.
-
-Slow downloads belong in a file `prepare.sh`. It runs as `root` before the setup and may take ten minutes. Keep what it downloads in `/var/lib/kubedryrun`, which stays when the cluster is put back, and let it download only what is missing. `upgrade-the-control-plane` does both.
 
 Answers may take five minutes instead of two.
 

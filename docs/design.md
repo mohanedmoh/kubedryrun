@@ -68,7 +68,7 @@ exams/ckad/services-networking/allow-frontend-only/
   meta.yaml          title, skills, namespace, minutes, docs links, sources
   question.md        what the candidate reads
   setup.yaml         starting state (optional; setup.sh also works)
-  prepare.sh         slow downloads, only with a cluster of its own (optional)
+  prepare.sh         slow downloads (optional)
   solution.sh        the expected solution
   check.sh           the checks and their points
   solution-*.sh      other valid answers (optional)

@@ -318,13 +318,11 @@ def test_a_download_that_takes_too_long_is_named(own):
         start.start(Recorder(code=124), scenario)
 
 
-def test_only_a_cluster_of_its_own_can_be_prepared(own, change):
-    file = own / "demo/kettle/boil-water/prepare.sh"
-    file.write_text("curl -s water\n")
+def test_a_scenario_on_a_shared_cluster_may_download_something_too(own, change):
+    (own / "demo/kettle/boil-water/prepare.sh").write_text("curl -s water\n")
     assert [str(f) for f in lint(["boil-water"], own)] == []
     change(META, "own_cluster: true", "own_cluster: false")
-    found = [str(f).removeprefix(f"{own}/") for f in lint(["boil-water"], own)]
-    assert found == ["demo/kettle/boil-water/prepare.sh: error: only a scenario with 'own_cluster: true' may have this file"]
+    assert [str(f) for f in lint(["boil-water"], own)] == []
 
 
 def test_what_is_prepared_is_part_of_the_task(own):

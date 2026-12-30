@@ -114,16 +114,21 @@ def clear_scenario(host: Host, space: str) -> None:
 def belongs(name: Name, item: dict, space: str, before: dict[Name, str]) -> bool:
     """Whether an object is part of the scenario with this namespace.
 
-    Outside its namespace, the names of a scenario start with it. An object of the original cluster
-    never belongs to one, not even the role "admin" to the namespace "admin".
+    Outside its namespace, the names of a scenario start with it, also those of other namespaces. An object of the
+    original cluster never belongs to one, not even the role "admin" to the namespace "admin".
     """
     if name in before:
         return False
     if name.namespace and Name("", "Namespace", "", name.namespace) not in before:
-        return name.namespace == space
+        return inside(name.namespace, space)
     if (item.get("spec", {}).get("claimRef") or {}).get("namespace") == space:
         return True
     return bool(re.search(rf"(^|\.){re.escape(space)}([-.:]|$)", name.name))
+
+
+def inside(namespace: str, space: str) -> bool:
+    """A scenario may have more namespaces than one, if their names start with its own, such as "tea-guests"."""
+    return f"{namespace}-".startswith(f"{space}-")
 
 
 def footprints(host: Host, scenarios: Iterable[Scenario]) -> dict[str, str]:
@@ -177,5 +182,5 @@ def unblock(host: Host, space: str, things: dict[Name, dict]) -> None:
     """Kubernetes cannot finish deleting a namespace while a part of it waits for someone, or metrics-server is down."""
     host.answers(within=PATIENCE)
     clear = """--type=merge -p '{"metadata":{"finalizers":null}}'"""
-    blocked = [n for n, item in things.items() if n.namespace == space and item["metadata"].get("finalizers")]
-    host.run("\n".join(f"kubectl -n {space} patch {name.type} {shlex.quote(name.name)} {clear}" for name in blocked))
+    blocked = [n for n, item in things.items() if inside(n.namespace, space) and item["metadata"].get("finalizers")]
+    host.run("\n".join(f"kubectl -n {n.namespace} patch {n.type} {shlex.quote(n.name)} {clear}" for n in blocked))
