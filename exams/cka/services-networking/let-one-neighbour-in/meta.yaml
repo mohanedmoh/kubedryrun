@@ -1,0 +1,8 @@
+title: Let one Pod of another namespace in
+skills: [network-policies]
+also: {ckad: [network-policies]}
+namespace: distillery
+minutes: 7
+docs:
+- https://kubernetes.io/docs/concepts/services-networking/network-policies/
+based_on: [https://github.com/runbook-cloud/sevzero]

@@ -1,0 +1,8 @@
+title: Look into a container without a shell
+skills: [debugging]
+namespace: funfair
+minutes: 6
+docs:
+- https://kubernetes.io/docs/tasks/debug/debug-application/debug-running-pod/
+- https://kubernetes.io/docs/concepts/workloads/pods/ephemeral-containers/
+based_on: [https://github.com/user-cube/seatrials-lab]

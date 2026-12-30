@@ -4,7 +4,7 @@ Many people have published questions for the CKA. This page thanks them, and it 
 
 On 30 December 2026 we searched GitHub for repositories with CKA questions and solutions, downloaded 479 of them and compared their topics with ours. They helped in three ways:
 
-- Twelve of our questions build on ideas from [runbook-cloud/sevzero](https://github.com/runbook-cloud/sevzero), [user-cube/seatrials-lab](https://github.com/user-cube/seatrials-lab) and [stephrobert/kubernetes-dsoxlab-training](https://github.com/stephrobert/kubernetes-dsoxlab-training), whose licences allow it. We wrote the texts, solutions and checks ourselves. The solution of each of these questions links to its source, and [NOTICE](../NOTICE) lists them all.
+- Fifteen of our questions build on ideas from [runbook-cloud/sevzero](https://github.com/runbook-cloud/sevzero), [user-cube/seatrials-lab](https://github.com/user-cube/seatrials-lab) and [stephrobert/kubernetes-dsoxlab-training](https://github.com/stephrobert/kubernetes-dsoxlab-training), whose licences allow it. We wrote the texts, solutions and checks ourselves. The solution of each of these questions links to its source, and [NOTICE](../NOTICE) lists them all.
 - The comparison showed what we lacked: upgrading a cluster, giving a person access with a certificate, and Pods that the kubelet starts from a file. We have written a question about each of them since.
 - [Camilool8/kubestronaut-sim](https://github.com/Camilool8/kubestronaut-sim) shows that `kubeadm upgrade` works on the nodes of kind.
 
