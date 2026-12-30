@@ -1,0 +1,77 @@
+# Domains, weights and skills follow the official curriculum: https://github.com/cncf/curriculum
+title: Certified Kubernetes Security Specialist
+node_image: kindest/node:v1.37.0@sha256:a1ed56cfb0e7b93589bdf97c8cd566405a265939e3620fc4f5de89adff580ae5
+minutes: 120
+tasks: 16
+pass_mark: 67
+cluster: single-node
+hosts: [cks01]
+# Each of these gets one task that changes or breaks its cluster
+own_cluster: with-worker
+own_hosts: [cks02, cks03, cks04]
+docs:
+- https://kubernetes.io/docs/
+- https://kubernetes.io/blog/
+- https://falco.org/docs/
+- https://kubernetes-sigs.github.io/bom/cli-reference/
+- https://etcd.io/docs/
+- https://kubernetes.github.io/ingress-nginx/user-guide/nginx-configuration/
+- https://docs.cilium.io/
+- https://istio.io/latest/docs/
+
+domains:
+  cluster-setup:
+    title: Cluster Setup
+    weight: 15
+    skills:
+      cluster-access: Use Network security policies to restrict cluster level access
+      cis-benchmark: Use CIS benchmark to review the security configuration of Kubernetes components (etcd, kubelet, kubedns, kubeapi)
+      ingress-tls: Properly set up Ingress objects with TLS
+      node-metadata: Protect node metadata and endpoints
+      platform-binaries: Verify platform binaries before deploying
+
+  cluster-hardening:
+    title: Cluster Hardening
+    weight: 15
+    skills:
+      least-rights: Use Role Based Access Controls to minimize exposure
+      service-accounts: Exercise caution in using service accounts e.g. disable defaults, minimize permissions on newly created ones
+      api-access: Restrict access to Kubernetes API
+      safe-version: Upgrade Kubernetes to avoid vulnerabilities
+
+  system-hardening:
+    title: System Hardening
+    weight: 10
+    skills:
+      host-footprint: Minimize host OS footprint (reduce attack surface)
+      host-identity: Using least-privilege identity and access management
+      outside-access: Minimize external access to the network
+      kernel-hardening: Appropriately use kernel hardening tools such as AppArmor, seccomp
+
+  microservice-vulnerabilities:
+    title: Minimize Microservice Vulnerabilities
+    weight: 20
+    skills:
+      pod-security-standards: Use appropriate pod security standards
+      secrets: Manage kubernetes secrets
+      isolation: Understand and implement isolation techniques (multi-tenancy, sandboxed containers, etc.)
+      pod-encryption: Implement Pod-to-Pod encryption (Cilium, Istio)
+
+  supply-chain:
+    title: Supply Chain Security
+    weight: 20
+    skills:
+      small-images: Minimize base image footprint
+      know-the-supply-chain: Understand your supply chain (e.g. SBOM, CI/CD, artifact repositories)
+      trusted-artifacts: Secure your supply chain (permitted registries, sign and validate artifacts, etc.)
+      static-analysis: Perform static analysis of user workloads and container images (e.g. Kubesec, KubeLinter)
+
+  runtime-security:
+    title: Monitoring, Logging and Runtime Security
+    weight: 20
+    skills:
+      behaviour: Perform behavioral analytics to detect malicious activities
+      threats: Detect threats within physical infrastructure, apps, networks, data, users and workloads
+      attacks: Investigate and identify phases of attack and bad actors within the environment
+      immutable-containers: Ensure immutability of containers at runtime
+      audit-logs: Use Kubernetes audit logs to monitor access
