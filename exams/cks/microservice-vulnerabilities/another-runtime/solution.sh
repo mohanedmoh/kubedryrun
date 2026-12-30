@@ -1,5 +1,5 @@
 # The name of a runtime stands behind "runtimes." In a cluster with gVisor or Kata Containers, it is often "runsc" or "kata"
-grep 'runtimes\.' /etc/containerd/config.toml
+sudo grep 'runtimes\.' /etc/containerd/config.toml
 
 kubectl apply -f - <<'YAML'
 apiVersion: node.k8s.io/v1

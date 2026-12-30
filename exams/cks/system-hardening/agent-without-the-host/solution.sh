@@ -8,4 +8,5 @@ kubectl -n lookout patch deployment agent --type=json --patch='[
   {"op": "replace", "path": "/spec/template/spec/containers/0/securityContext",
    "value": {"allowPrivilegeEscalation": false, "capabilities": {"drop": ["ALL"]}}}]'
 kubectl -n lookout rollout status deployment agent --timeout=60s
-kubectl -n lookout exec deployment/desk -- wget -qO- -T 2 http://agent:9376
+# The Service needs a moment to find the new Pod
+until kubectl -n lookout exec deployment/desk -- wget -qO- -T 2 http://agent:9376; do sleep 1; done
