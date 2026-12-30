@@ -1,8 +1,9 @@
 image=icehouse/prices:2.0
 as_candidate() { runuser -u candidate -- env -C /home/candidate HOME=/home/candidate "$@"; }
+is_there() { as_candidate podman image exists $image || { echo "There is no image $image"; return 1; }; }
 only_the_page() {
   local more
-  as_candidate podman image exists $image || { echo "There is no image $image"; return 1; }
+  is_there
   # The page and the files of the build, wherever they are
   more=$(as_candidate podman run --rm --pull=never --network none --user 0 --entrypoint find $image \
     / -xdev -type f '(' -path '/www/*' -o -name page.pl -o -name prices.csv -o -name Dockerfile ')')
@@ -10,7 +11,7 @@ only_the_page() {
   (($(as_candidate podman image inspect --format '{{.Size}}' $image) < 10000000)) || { echo "The image is larger than 10 MB"; return 1; }
 }
 no_password() {
-  only_the_page
+  is_there
   # All layers, and everything that the image says about itself
   if as_candidate podman save --quiet --format docker-archive $image | grep -qa polar-bear-7; then
     echo "The password is still in the image"
