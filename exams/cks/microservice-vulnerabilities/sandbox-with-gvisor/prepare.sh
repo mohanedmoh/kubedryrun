@@ -13,11 +13,11 @@ if ! sha256sum --check --status <<< "$sum  $file"; then
   curl -fsSL --retry 3 -O "https://github.com/google/gvisor/releases/download/release-20261230.0/$file"
   sha256sum --check --quiet <<< "$sum  $file"
 fi
-# The machine has no bzip2, but busybox has it
+# The machine has no bzip2, but busybox has it. Without /dev/null, ctr would read the rest of this script
 if [ ! -d programs ]; then
   mkdir -p unpacked
   ctr --namespace k8s.io run --rm --mount "type=bind,src=$PWD,dst=/work,options=rbind:rw" \
-    docker.io/library/busybox:1.37 unpack-gvisor tar -xjf "/work/$file" -C /work/unpacked
+    docker.io/library/busybox:1.37 unpack-gvisor tar -xjf "/work/$file" -C /work/unpacked < /dev/null
   mv unpacked programs
 fi
 cp -r programs/. /usr/local/bin/
