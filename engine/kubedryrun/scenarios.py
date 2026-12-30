@@ -32,6 +32,7 @@ class Scenario:
     minutes: int
     docs: list[str]
     starts_broken: bool = False
+    own_cluster: bool = False  # it breaks its cluster, so no other scenario can be there
     based_on: list[str] = field(default_factory=list)  # links to the work of others, which NOTICE names too
     also: dict[str, list[str]] = field(default_factory=dict)  # other exams for which it counts, with its skills there
 
@@ -76,7 +77,7 @@ def read_scenario(path: Path, exam: Exam) -> Scenario:
     meta = read_yaml(
         path / "meta.yaml",
         {"title": str, "skills": list, "namespace": str, "minutes": int, "docs": list},
-        {"starts_broken": bool, "based_on": list, "also": dict},
+        {"starts_broken": bool, "own_cluster": bool, "based_on": list, "also": dict},
     )
     also = Values(meta.get("also", {}), meta.path, dict.fromkeys(meta.get("also", {}), meta.lines.get("also")))
     check_keys(also, {}, dict.fromkeys(also, list), "also: ")

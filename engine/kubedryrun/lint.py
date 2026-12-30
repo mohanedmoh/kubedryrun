@@ -96,9 +96,14 @@ def meta(scenario: Scenario, exam: Exam) -> Iterator[Finding]:
 
 
 def counts(scenario: Scenario, exams: dict[str, Exam]) -> Iterator[Finding]:
-    """The other exams for which it counts."""
+    """The exams for which it counts, and what they need for that."""
     path = scenario.path / "meta.yaml"
-    line = next((n for n, text in enumerate(path.read_text().splitlines(), 1) if text.startswith("also:")), None)
+    lines = {text.split(":")[0]: number for number, text in enumerate(path.read_text().splitlines(), 1)}
+    line = lines.get("also")
+    for key in (scenario.exam, *scenario.also) if scenario.own_cluster else ():
+        if key in exams and not exams[key].own_hosts:
+            text = f"the exam '{key}' has no 'own_hosts', so it cannot give a scenario its own cluster"
+            yield error(path, text, lines["own_cluster"])
     for key, skills in scenario.also.items():
         if key == scenario.exam:
             yield error(path, f"it is in the exam '{key}' already", line)
