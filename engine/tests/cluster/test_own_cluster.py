@@ -1,0 +1,67 @@
+"""Clusters that a scenario may break. They have a worker, and are put back from a saved state."""
+
+import time
+from dataclasses import replace
+
+import pytest
+
+from kubedryrun import hosts, state
+from kubedryrun.snapshot import baseline, checksums, differences, objects
+
+
+@pytest.fixture(scope="module")
+def exam(exam):
+    return replace(exam, own_cluster="with-worker", own_hosts=["tea03"])
+
+
+@pytest.fixture(scope="module")
+def own(exam):
+    return hosts.ensure(exam, "tea03")
+
+
+def changes(host):
+    return differences(baseline(host), checksums(objects(host)))
+
+
+def test_it_has_a_worker_that_the_learner_can_log_in_to(own):
+    assert len(own.nodes) == 2
+    done = own.run("ssh worker 'whoami; cat /etc/kubedryrun/name; sudo whoami; systemctl is-active kubelet'", user="candidate")
+    assert done.out.split() == ["candidate", "worker", "root", "active"], done
+    nodes = own.do("kubectl get nodes --no-headers | awk '{ print $2, $3 }'", user="candidate").splitlines()
+    assert nodes == ["Ready", "control-plane", "Ready", "<none>"] or nodes == ["Ready control-plane", "Ready <none>"]
+
+
+def test_a_second_ensure_reuses_it_even_if_it_is_broken(exam, own):
+    before = own.identity()
+    own.do("systemctl stop kubelet; mv /etc/kubernetes/manifests/kube-apiserver.yaml /tmp")
+    begin = time.monotonic()
+    assert hosts.ensure(exam, "tea03").identity() == before
+    assert time.monotonic() - begin < 10
+    assert state.restore(own)
+
+
+@pytest.mark.parametrize(
+    "damage",
+    [
+        "kubectl -n kube-system delete configmap coredns; kubectl create namespace new; kubectl delete node $WORKER",
+        "sed -i s/2379/2399/ /etc/kubernetes/manifests/kube-apiserver.yaml; echo x > /etc/kubernetes/manifests/new.yaml",
+        "rm /var/lib/kubelet/config.yaml; systemctl disable --now kubelet; echo '[broken' > /etc/containerd/config.toml",
+        "kubeadm reset --force; rm -rf /etc/kubernetes; mkdir -p /var/lib/etcd-new/member; systemctl stop containerd",
+    ],
+    ids=["objects", "manifests", "kubelet", "everything"],
+)
+def test_whatever_is_broken_it_is_put_back(own, damage):
+    before = own.identity()
+    own.run(damage, env={"WORKER": own.nodes[1]}, timeout=90)
+    own.run("kubeadm reset --force; echo net.ipv4.ip_forward=0 > /etc/sysctl.d/new.conf", node=own.nodes[1], timeout=90)
+    assert state.restore(own)
+    assert changes(own) == [] and own.identity() == before
+    for node in own.nodes:
+        assert own.run("ls /etc/kubernetes/manifests/new.yaml /etc/sysctl.d/new.conf /var/lib/etcd-new", node=node).out == ""
+    # A Pod on each node, and a name that CoreDNS must know: everything takes part in this
+    own.do("""
+        set -e
+        kubectl create deployment web --image=busybox:1.37 --replicas=2 -- sh -c 'httpd -f -p 80 -h /etc'
+        kubectl create service clusterip web --tcp=80
+        kubectl rollout status deployment web --timeout=60s
+        kubectl exec deployment/web -- wget -qO- -T5 http://web/passwd""", timeout=90)

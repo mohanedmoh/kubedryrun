@@ -1,4 +1,5 @@
 import subprocess
+from dataclasses import replace
 
 import pytest
 
@@ -19,7 +20,7 @@ class LocalHost:
     def run(self, script, namespace=None, timeout=60, env=None):
         if "readyz" in script:
             return Done(0 if next(self.answers) else 1, "", "")
-        done = subprocess.run(["bash", "-c", script], capture_output=True, text=True, env={"PATH": "/usr/bin:/bin", **env})
+        done = subprocess.run(["bash", "-c", script], capture_output=True, text=True, env={"PATH": "/usr/bin:/bin", **(env or {})})
         return Done(done.returncode, done.stdout, done.stderr)
 
 
@@ -42,6 +43,23 @@ def test_points_are_counted_per_check(boil):
 def test_a_cluster_that_does_not_answer_gives_no_score(boil, answers):
     result = grade(LocalHost(answers), boil('check 4 "Boils" false\n'), wait=0)
     assert result == Grade([], 4, "tea01 does not answer")
+
+
+def test_in_a_cluster_of_its_own_the_api_server_may_be_what_is_broken(boil):
+    scenario = replace(boil('check 1 "Fills" true\ncheck 3 "Boils" false\n'), own_cluster=True)
+    result = grade(LocalHost(answers=()), scenario, wait=0)
+    assert (result.points, result.problem) == (1, "")
+
+
+def test_without_its_machine_even_that_has_no_score(boil):
+    class Gone:
+        name = "tea03"
+
+        def run(self, script, **options):
+            return Done(1, "", "No such container")
+
+    scenario = replace(boil('check 4 "Boils" false\n'), own_cluster=True)
+    assert grade(Gone(), scenario, wait=0) == Grade([], 4, "tea03 does not answer")
 
 
 def test_a_check_script_that_stops_early_gives_no_score(boil):

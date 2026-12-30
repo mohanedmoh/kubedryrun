@@ -38,7 +38,7 @@ class Grade:
 def grade(host: Host, scenario: Scenario, wait: int = 10) -> Grade:
     """Runs the checks. They may wait `wait` seconds together until they are true; with 0 each is tried once."""
     text = (ROOT / "engine/checks.sh").read_text() + "\n" + (scenario.path / "check.sh").read_text()
-    if not answers(host):
+    if not answers(host, scenario):
         return Grade([], scenario.points, f"{host.name} does not answer")
     done = host.run(
         text,
@@ -46,7 +46,7 @@ def grade(host: Host, scenario: Scenario, wait: int = 10) -> Grade:
         timeout=time_limit(scenario, wait),
         env={"WAIT": str(wait), "LIMIT": str(LIMIT)},
     )
-    if not answers(host):
+    if not answers(host, scenario):
         return Grade([], scenario.points, f"{host.name} does not answer")
     try:
         return Grade(read_results(done.out, scenario.checks), scenario.points)
@@ -60,8 +60,9 @@ def grade_all(host: Host, scenarios: list[Scenario], wait: int = 10) -> list[tup
         return list(zip(scenarios, pool.map(lambda scenario: grade(host, scenario, wait), scenarios)))
 
 
-def answers(host: Host) -> bool:
-    return host.run("kubectl get --raw=/readyz", timeout=10).code == 0
+def answers(host: Host, scenario: Scenario) -> bool:
+    """In a cluster of its own, a broken API server can be the task. Then it is enough that the machine is there."""
+    return host.run("true" if scenario.own_cluster else "kubectl get --raw=/readyz", timeout=10).code == 0
 
 
 def time_limit(scenario: Scenario, wait: int) -> int:

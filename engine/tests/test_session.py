@@ -124,7 +124,7 @@ def test_a_cluster_that_was_replaced_is_noticed(running, monkeypatch):
 
 
 def test_starting_the_clusters_again_costs_no_time(running, clock, monkeypatch):
-    def slow(name):
+    def slow(name, broken=False):
         clock.now += 60
         return FakeHost(name)
 

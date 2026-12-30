@@ -1,0 +1,8 @@
+# For scenarios that break their cluster. It has no add-ons, so it starts faster and needs less memory.
+kind: Cluster
+apiVersion: kind.x-k8s.io/v1alpha4
+networking:
+  apiServerPort: -1 # nobody connects from outside, so Docker may pick any free port
+nodes:
+- role: control-plane
+- role: worker

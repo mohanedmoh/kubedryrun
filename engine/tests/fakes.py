@@ -9,7 +9,7 @@ class Clock:
 
 
 class FakeHost:
-    def __init__(self, name):
+    def __init__(self, name, broken=False):
         self.name, self.id = name, f"id of {name}"
 
     def identity(self):

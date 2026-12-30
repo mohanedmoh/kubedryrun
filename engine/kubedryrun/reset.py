@@ -11,6 +11,7 @@ from .hosts import NEW_HOME, Host, checksum, rebuild
 from .scenarios import Scenario
 from .snapshot import Name, baseline, checksums, differences, objects
 from .start import start
+from .state import footprint, restore
 
 PATIENCE = 60  # seconds that new objects may take to disappear
 HEALS = 15  # seconds that the cluster may take to repair an object of its own
@@ -48,7 +49,8 @@ class Stuck(Problem):
 
 def reset_host(exam: Exam, host: Host) -> str:
     """Removes everything that is new on a host. If that is not enough, builds a new cluster."""
-    left = clear_host(host)
+    broken = host.name in exam.own_hosts and not restore(host)
+    left = ["it does not start"] if broken else clear_host(host)
     if not left:
         return "clean"
     say(f"{host.name} cannot be cleaned ({left[0]}), so it is built again.")
@@ -69,7 +71,8 @@ def clear_host(host: Host) -> list[str]:
     images = 'podman rm -af; ids=$(podman images -aq); [ -z "$ids" ] || podman rmi -af'
     host.run(images, user="candidate")
     host.run(images)
-    host.run(TIDY)
+    for node in host.nodes:
+        host.run(TIDY, node=node)
     host.run("podman unshare true", user="candidate")  # its first call after that prints a warning
     return []
 
@@ -125,6 +128,9 @@ def belongs(name: Name, item: dict, space: str, before: dict[Name, str]) -> bool
 
 def footprints(host: Host, scenarios: Iterable[Scenario]) -> dict[str, str]:
     """A checksum of everything that belongs to each scenario. It changes as soon as a learner does something."""
+    scenarios = list(scenarios)
+    if any(scenario.own_cluster for scenario in scenarios):  # then it is the only one
+        return {scenario.name: footprint(host) for scenario in scenarios}
     before, now = baseline(host), objects(host)
     sums = checksums(now)
     files = host.do("cd /opt/course; find . -type f -exec sha256sum {} +; find .").splitlines()

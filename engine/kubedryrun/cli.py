@@ -97,17 +97,22 @@ def test(args):
     if any(finding.level == "error" for finding in found):
         return 1
     if at_once:
-        names = {scenario.name for scenario in chosen}
-        everything = {key: [s for s in counting_for(load_exam(key)) if s.name in names] for key in all_exams()}
+        for scenario in [s for s in chosen if s.own_cluster]:
+            print(f"{scenario.name} needs a cluster of its own, so it is not part of this.")
+        names = {scenario.name for scenario in chosen if not scenario.own_cluster}
+        exams = [load_exam(key) for key in all_exams()]
+        everything = [(exam, [s for s in counting_for(exam) if s.name in names]) for exam in exams]
         jobs = [
-            (f"{key}, all at once", key, partial(prove.together, scenarios=some)) for key, some in everything.items() if some
+            (f"{exam.key}, all at once", exam, exam.hosts[0], partial(prove.together, scenarios=some))
+            for exam, some in everything
+            if some
         ]
     else:
-        jobs = [(s.name, s.exam, partial(prove.prove, scenario=s)) for s in chosen]
+        homes = {scenario.exam: load_exam(scenario.exam) for scenario in chosen}
+        jobs = [(s.name, homes[s.exam], homes[s.exam].host_for(s), partial(prove.prove, scenario=s)) for s in chosen]
     failed = []
-    for name, key, proof in jobs:
-        exam = load_exam(key)
-        host = hosts.ensure(exam, exam.hosts[0])
+    for name, exam, where, proof in jobs:
+        host = hosts.ensure(exam, where)
         print(name)
         try:
             for step in proof(exam, host):
@@ -232,9 +237,14 @@ def reset(args):
         return reset_task(unfinished.tasks, args[0])
     scenario = find(args[0])
     exam = load_exam(scenario.exam)
-    host = hosts.ensure(exam, exam.hosts[0])
+    host = hosts.ensure(exam, exam.host_for(scenario))
     try:
-        strays = reset.reset_scenario(host, scenario)
+        if scenario.own_cluster:
+            reset.reset_host(exam, host)
+            reset.start(host, scenario)
+            strays = []
+        else:
+            strays = reset.reset_scenario(host, scenario)
     except reset.Stuck as problem:
         raise Problem(f"{problem.text}\nOr leave your shell and run ./dryrun try {scenario.name} again.") from None
     result = grade.grade(host, scenario, wait=0)

@@ -26,14 +26,15 @@ class Step(NamedTuple):
 def prove(exam: Exam, host: Host, scenario: Scenario) -> Iterator[Step]:
     reset_host(exam, host)
     start(host, scenario)
-    yield untouched(grade(host, scenario, wait=0), damage(host, scenario))
+    own = scenario.own_cluster  # it may change everything there
+    yield untouched(grade(host, scenario, wait=0), "" if own else damage(host, scenario))
     answers = [*scenario.solutions, *scenario.wrong]
     for file in answers:
         if file is not answers[0]:
-            clear_host(host)
+            reset_host(exam, host) if own else clear_host(host)
             start(host, scenario)
         done = host.run(f"set -e\n{file.read_text()}", user="candidate", timeout=120)
-        harm = damage(host, scenario, strays=file in scenario.wrong)
+        harm = "" if own else damage(host, scenario, strays=file in scenario.wrong)
         if harm:
             yield Step(False, file.name, harm)
         elif done.code:
@@ -43,6 +44,10 @@ def prove(exam: Exam, host: Host, scenario: Scenario) -> Iterator[Step]:
             yield judge(file, grade(host, scenario, wait))
         if harm and harm.startswith("changed"):
             return  # the next run gets a new cluster
+    if own:
+        same = reset_host(exam, host) == "clean"
+        yield Step(same, "cluster works again", "" if same else "only a new one did, so a reset takes much longer")
+        return
     left = clear_host(host)
     yield Step(not left, "cluster is clean again", ", ".join(left))
 

@@ -35,7 +35,10 @@ def start(host: Host, scenario: Scenario) -> None:
             done = host.run("set -eo pipefail\n" + file.read_text(), namespace=space, timeout=120)
         if done.code:
             raise Problem(done.reason if done.code != 124 else "took longer than two minutes", file)
-    settle(host, scenario)
+        if name == "setup.yaml" and scenario.own_cluster:
+            settle(host, scenario)  # now, because after setup.sh there may be no API server to ask
+    if not scenario.own_cluster:
+        settle(host, scenario)
 
 
 def check_policies(host: Host, scenario: Scenario) -> None:
