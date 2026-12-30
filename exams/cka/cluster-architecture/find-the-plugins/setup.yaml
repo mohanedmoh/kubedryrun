@@ -1,0 +1,10 @@
+apiVersion: v1
+kind: Pod
+metadata:
+  name: telescope
+spec:
+  terminationGracePeriodSeconds: 1
+  containers:
+  - name: mirror
+    image: busybox:1.37
+    command: [sleep, infinity]

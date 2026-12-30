@@ -1,0 +1,8 @@
+title: Prefer a node without insisting on it
+skills: [scheduling]
+namespace: newsroom
+minutes: 8
+starts_broken: true
+docs:
+- https://kubernetes.io/docs/concepts/scheduling-eviction/assign-pod-node/
+- https://kubernetes.io/docs/concepts/scheduling-eviction/pod-priority-preemption/

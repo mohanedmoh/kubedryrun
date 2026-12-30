@@ -1,0 +1,21 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: press
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: press
+  template:
+    metadata:
+      labels:
+        app: press
+    spec:
+      terminationGracePeriodSeconds: 1
+      nodeSelector:
+        disk: ssd
+      containers:
+      - name: press
+        image: busybox:1.37
+        command: [sleep, infinity]

@@ -1,6 +1,6 @@
 # Design
 
-kubedryrun is a practice exam for the CKAD that anyone can extend. One rule shapes everything else:
+kubedryrun has practice exams for the CKAD and the CKA that anyone can extend. One rule shapes everything else:
 
 > A scenario is only merged when its checks fail on an untouched cluster and pass after its solution, on the Kubernetes version the real exam uses.
 
@@ -108,7 +108,7 @@ Adding up plain points would be simpler, but it can pass a weak candidate. In on
 
 - The number of tasks per domain follows the official weights: 3/3/3/4/3 for 16 CKAD tasks.
 - Inside a domain, what was never tried comes first, then what was tried longest ago. Wrong answers do not come first, because the last report has just shown their solution.
-- Every scenario belongs to one exam, one domain and at least one official skill.
+- Every scenario belongs to one exam, one domain and at least one official skill. With `also` in its `meta.yaml` it counts for other exams too, because the CKA and the CKAD share a good part of their curriculum. It is still one scenario with one result: what you solved for the CKAD is not new in the CKA.
 - `exam --seed <number>` ignores your results and gives the same tasks each time, as long as the scenarios are the same.
 - With fewer scenarios than tasks, the exam is shorter and has less time, in the same proportion.
 
@@ -190,6 +190,7 @@ Files are copied into the image without their permissions. Otherwise the permiss
 | kind for the clusters | It uses kubeadm, so it has the files and services that CKA and CKS tasks are about |
 | The cluster's node is also the machine you `ssh` into | One container per cluster, and Pod and Service IPs are reachable as on a real node |
 | Traefik for Ingress, answering to class `nginx` | ingress-nginx was retired in March 2026. Traefik supports its common annotations |
+| The Gateway API is in every cluster, although only the CKA asks for it | One cluster layout for both exams. It costs 36 MB of memory |
 | The engine is Python, inside a container | Nobody has to install Python or `kubectl` |
 | Ready-made images are downloaded by digest, from `images.lock` | The engine controls Docker, so the name of an image in a registry is not enough to trust it |
 | Bash for checks | It is what candidates and cluster administrators already read |

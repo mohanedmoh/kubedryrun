@@ -26,6 +26,8 @@ docs: [https://kubernetes.io/docs/concepts/policy/resource-quotas/]
 
 The first skill decides in which domain the scenario counts. All skill names are in [exams/ckad/exam.yaml](../exams/ckad/exam.yaml). `minutes` is your guess of how long a prepared candidate needs.
 
+If the question also fits another exam, say so with `also`, for example `also: {cka: [scheduling]}`. The names in it are skills of that exam, and the first one decides the domain there. The question stays where it is, and one proof is enough for both.
+
 ## 3. Write the question
 
 `question.md`:
@@ -156,13 +158,13 @@ A check must stand on its own line, outside of `if`, loops and functions, becaus
 
 The namespace belongs to your scenario alone, and no other scenario may have a namespace whose name contains yours. If your scenario creates something outside its namespace, for example a ClusterRole, the name must start with the namespace: `kitchen-quota-reader`. For a custom resource definition, the group starts with it: `ovens.kitchen-quota.example.com`. This is how a single question can be reset during an exam. Only a `wrong-<name>.sh` may ignore this, because forgetting the namespace is a mistake worth testing.
 
-Hosts of an Ingress contain the namespace and end with `.localhost`, for example `kitchen-quota.localhost`. Node ports are between 30000 and 32767, and every port is used by one scenario only.
+Hosts of an Ingress or an HTTPRoute contain the namespace and end with `.localhost`, for example `kitchen-quota.localhost`. Node ports are between 30000 and 32767, and every port is used by one scenario only.
 
 Images come from [images.txt](../images.txt). They all have a fixed version and exist for Intel and ARM machines. If you need another one, add it to the list and say why in the pull request. An image that is broken on purpose needs the comment `# lint: broken image` on its line.
 
 If Pods in your setup are broken on purpose, set `starts_broken: true` in `meta.yaml`. Otherwise the test waits until they are ready.
 
-Links in `docs` must go to pages that are allowed in the exam.
+Links in `docs` must go to pages that are allowed in the exam, and in every exam under `also`.
 
 `lint` warns when a check expects a name or a value that is in neither the question nor the setup. Often the question is missing something. If a prepared candidate has to know the value, add `# lint: not in the question` to the line of the check.
 

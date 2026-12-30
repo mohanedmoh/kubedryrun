@@ -1,0 +1,120 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: shows
+data:
+  index.html: |
+    Tonight: the rings of Saturn
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: shows
+spec:
+  selector:
+    matchLabels:
+      app: shows
+  template:
+    metadata:
+      labels:
+        app: shows
+    spec:
+      containers:
+      - name: nginx
+        image: nginx:1.29-alpine
+        volumeMounts:
+        - name: page
+          mountPath: /usr/share/nginx/html
+        readinessProbe:
+          httpGet:
+            path: /index.html
+            port: 80
+          periodSeconds: 1
+      volumes:
+      - name: page
+        configMap:
+          name: shows
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: shows
+spec:
+  selector:
+    app: shows
+  ports:
+  - port: 8080
+    targetPort: 80
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: tickets
+data:
+  tickets: |
+    Seats in row 7
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: tickets
+spec:
+  selector:
+    matchLabels:
+      app: tickets
+  template:
+    metadata:
+      labels:
+        app: tickets
+    spec:
+      containers:
+      - name: nginx
+        image: nginx:1.29-alpine
+        volumeMounts:
+        - name: page
+          mountPath: /usr/share/nginx/html
+        readinessProbe:
+          httpGet:
+            path: /tickets
+            port: 80
+          periodSeconds: 1
+      volumes:
+      - name: page
+        configMap:
+          name: tickets
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: tickets
+spec:
+  selector:
+    app: tickets
+  ports:
+  - port: 9090
+    targetPort: 80
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: planetarium
+spec:
+  ingressClassName: nginx
+  rules:
+  - host: planetarium.localhost
+    http:
+      paths:
+      - path: /
+        pathType: Prefix
+        backend:
+          service:
+            name: shows
+            port:
+              number: 8080
+      - path: /tickets
+        pathType: Prefix
+        backend:
+          service:
+            name: tickets
+            port:
+              number: 9090

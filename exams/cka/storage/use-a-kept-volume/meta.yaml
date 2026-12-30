@@ -1,0 +1,7 @@
+title: Get the data of a deleted claim back
+skills: [volume-types, persistent-volumes]
+namespace: attic
+minutes: 7
+starts_broken: true
+docs:
+- https://kubernetes.io/docs/concepts/storage/persistent-volumes/

@@ -1,0 +1,7 @@
+title: Let a Deployment grow with its load
+skills: [autoscaling]
+namespace: bistro
+minutes: 7
+docs:
+- https://kubernetes.io/docs/concepts/workloads/autoscaling/horizontal-pod-autoscale/
+- https://kubernetes.io/docs/reference/kubectl/generated/kubectl_autoscale/

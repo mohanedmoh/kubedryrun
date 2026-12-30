@@ -1,0 +1,7 @@
+title: Let Pods reach each other by name
+skills: [pod-connectivity, coredns]
+namespace: choir
+minutes: 6
+docs:
+- https://kubernetes.io/docs/concepts/workloads/controllers/statefulset/
+- https://kubernetes.io/docs/concepts/services-networking/dns-pod-service/

@@ -1,0 +1,25 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: kiln
+spec:
+  selector:
+    matchLabels:
+      app: kiln
+  template:
+    metadata:
+      labels:
+        app: kiln
+    spec:
+      terminationGracePeriodSeconds: 1
+      containers:
+      - name: kiln
+        image: busybox:1.37
+        command: [sh, -c, echo blue > /glazes/recipe.txt && exec sleep infinity]
+        volumeMounts:
+        - name: glazes
+          mountPath: /glazes
+      volumes:
+      - name: glazes
+        persistentVolumeClaim:
+          claimName: glazes

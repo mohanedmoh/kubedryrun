@@ -1,0 +1,7 @@
+title: Replace an Ingress with the Gateway API
+skills: [gateway-api, ingress]
+namespace: planetarium
+minutes: 9
+docs:
+- https://kubernetes.io/docs/concepts/services-networking/gateway/
+- https://gateway-api.sigs.k8s.io/guides/getting-started/migrating-from-ingress/
