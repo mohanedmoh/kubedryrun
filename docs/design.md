@@ -97,7 +97,7 @@ Checks test what happens. A check that compares `matchLabels` would refuse a val
 
 Setup settles first: the engine waits until the Pods from `setup` are ready. Otherwise a check could "fail" only because a Pod was still starting. A Pod without a probe must have run for three seconds, because Kubernetes calls it ready even in the moment before it crashes.
 
-`./dryrun test --together` puts all scenarios on one cluster at the same time, as in an exam, and resets them one after the other. The others must keep their points.
+`./dryrun test --together` puts all scenarios of an exam on one cluster at the same time, and resets them one after the other. The others must keep their points. Those with a cluster of their own are left out.
 
 ## Score
 

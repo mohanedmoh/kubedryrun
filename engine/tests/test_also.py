@@ -6,6 +6,7 @@ from kubedryrun import Problem, cli, exams as exams_module, practice, progress, 
 from kubedryrun.exams import load_exam
 from kubedryrun.grade import Grade, Result
 from kubedryrun.lint import lint
+from kubedryrun.prove import Step
 from kubedryrun.scenarios import affected, counting_for, find
 from kubedryrun.session import Session
 
@@ -115,3 +116,40 @@ def test_test_proves_it_once_alone_and_with_every_exam_together(both, monkeypatc
 def test_a_change_to_it_is_proven_once(cafe):
     assert [scenario.name for scenario in affected([f"exams/{META}"], cafe)] == ["boil-water"]
     assert affected(["exams/cafe/exam.yaml"], cafe) == []  # it is proven in its own exam
+
+
+@pytest.fixture
+def proofs(both, monkeypatch):
+    """Runs "test" without a cluster, and writes down which exam, host and scenarios it was asked to prove."""
+    done = []
+
+    def prove(exam, host, scenario=None, scenarios=None):
+        done.append((exam.key, host, [s.name for s in scenarios or [scenario]]))
+        yield Step(True, "all solutions", "")
+
+    monkeypatch.setattr("kubedryrun.hosts.ensure", lambda exam, name: name)
+    monkeypatch.setattr("kubedryrun.prove.prove", prove)
+    monkeypatch.setattr("kubedryrun.prove.together", prove)
+    return done
+
+
+def test_an_exam_can_be_named_to_test_all_of_its_scenarios(proofs, capsys):
+    assert cli.main(["test", "cafe"]) == 0
+    assert proofs == [("cafe", "cafe01", ["boil-water"])]
+    proofs.clear()
+    assert cli.main(["test", "--together", "demo"]) == 0
+    assert proofs == [("demo", "tea01", ["serve-tea", "boil-water", "pour-water"])]
+    proofs.clear()
+    assert cli.main(["test", "--together", "cafe", "demo"]) == 0
+    assert [key for key, *_ in proofs] == ["cafe", "demo"]
+    assert capsys.readouterr().out.endswith("\n3 scenarios, all proven\n")  # one of them counts for both
+
+
+def test_a_name_is_tested_together_in_every_exam_it_counts_for(proofs):
+    assert cli.main(["test", "--together", "boil-water", "pour-water"]) == 0
+    assert proofs == [("cafe", "cafe01", ["boil-water"]), ("demo", "tea01", ["boil-water", "pour-water"])]
+
+
+def test_exams_and_names_do_not_mix(proofs, capsys):
+    assert cli.main(["test", "--together", "cafe", "serve-tea"]) == 1
+    assert "exams or scenarios, but not both" in capsys.readouterr().err and not proofs

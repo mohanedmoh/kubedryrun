@@ -74,6 +74,7 @@ Checking ...
 ./dryrun new <exam>/<domain>/<name>  create a working scenario to edit
 ./dryrun test [name...]              prove that the checks fail before the solution and pass after it
 ./dryrun test --together [name...]   prove that they work on one cluster at the same time, as in an exam
+./dryrun test [--together] <exam>    the same for all scenarios that count for an exam
 ./dryrun lint [name...]              quick checks of scenarios, needs no cluster
 ./dryrun try <name>                  solve it in a shell, and get it graded
 ./dryrun try --failed                everything that you tried but did not solve

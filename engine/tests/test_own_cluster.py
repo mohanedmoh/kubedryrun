@@ -273,6 +273,7 @@ def test_together_leaves_it_out(commands, monkeypatch, capsys):
     out = capsys.readouterr().out
     assert "tea01" in out and "pour-water serve-tea" in out
     assert "boil-water needs a cluster of its own, so it is not part of this" in out
+    assert out.endswith("\n2 scenarios, all proven\n")
 
 
 def test_reset_puts_back_the_whole_cluster(commands, monkeypatch, capsys):

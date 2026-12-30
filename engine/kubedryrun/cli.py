@@ -80,6 +80,7 @@ def new(args):
 @command(
     ("test [name...]", "prove that the checks fail before the solution and pass after it"),
     ("test --together [name...]", "prove that they work on one cluster at the same time, as in an exam"),
+    ("test [--together] <exam>", "the same for all scenarios that count for an exam"),
 )
 def test(args):
     from . import hosts, prove, session
@@ -91,16 +92,23 @@ def test(args):
     args = [arg for arg in args if arg != "--together"]
     no_more("test", args, names=len(args))
     session.protect()
-    chosen = [find(name) for name in args] or every_scenario()
-    found = lint([scenario.name for scenario in chosen] if args else [])
+    named = [arg for arg in args if arg in all_exams()]
+    if named and len(named) < len(args):
+        raise Problem("Name exams or scenarios, but not both at once")
+    exams = [load_exam(key) for key in named or all_exams()]
+    if named:
+        chosen = [scenario for exam in exams for scenario in counting_for(exam)]
+    else:
+        chosen = [find(name) for name in args] or every_scenario()
+    found = lint(list(dict.fromkeys(scenario.name for scenario in chosen)) if args else [])
     print(*found, sep="\n", end="\n\n" if found else "")
     if any(finding.level == "error" for finding in found):
         return 1
     if at_once:
         for scenario in [s for s in chosen if s.own_cluster]:
             print(f"{scenario.name} needs a cluster of its own, so it is not part of this.")
-        names = {scenario.name for scenario in chosen if not scenario.own_cluster}
-        exams = [load_exam(key) for key in all_exams()]
+        chosen = [scenario for scenario in chosen if not scenario.own_cluster]
+        names = {scenario.name for scenario in chosen}
         everything = [(exam, [s for s in counting_for(exam) if s.name in names]) for exam in exams]
         jobs = [
             (f"{exam.key}, all at once", exam, exam.hosts[0], partial(prove.together, scenarios=some))
@@ -124,7 +132,7 @@ def test(args):
         print()
     names = list(dict.fromkeys(failed))
     result = f"{len(names)} not proven: {', '.join(names)}" if names else "all proven"
-    print(f"{count(len(chosen), 'scenario')}, {result}")
+    print(f"{count(len({s.name for s in chosen}), 'scenario')}, {result}")
     return 1 if names else 0
 
 
