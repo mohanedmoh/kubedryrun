@@ -164,6 +164,8 @@ Images come from [images.txt](../images.txt). They all have a fixed version and 
 
 If Pods in your setup are broken on purpose, set `starts_broken: true` in `meta.yaml`. Otherwise the test waits until they are ready.
 
+Most questions share a cluster with others, so they must leave the cluster itself alone. If yours needs to break something, such as the kubelet, a certificate or CoreDNS, set `own_cluster: true` in `meta.yaml`. It then gets a cluster of its own with two nodes, and may change everything on it. More about that [below](#questions-that-break-their-cluster).
+
 Links in `docs` must go to pages that are allowed in the exam, and in every exam under `also`.
 
 `lint` warns when a check expects a name or a value that is in neither the question nor the setup. Often the question is missing something. If a prepared candidate has to know the value, add `# lint: not in the question` to the line of the check.
@@ -173,6 +175,18 @@ Files for the learner go into a folder `files/`. They are copied to `/opt/course
 A question may ask the learner to create the namespace. In that case remove it in `setup.sh` with `kubectl delete namespace <namespace>`.
 
 Pods that ignore the stop signal, such as a shell with an endless loop, take 30 seconds to go away. During that time a check may still see the old Pod. Set `terminationGracePeriodSeconds: 1` for them.
+
+## Questions that break their cluster
+
+With `own_cluster: true`, nothing else runs on the cluster of your question. It has a control plane, which is also the host that the learner logs in to, and one worker. From the host, `ssh worker` leads to the worker, in the question as well as in your scripts. Both `candidate` and `root` can use it, and `sudo` works on both machines.
+
+After each answer the engine puts the cluster back from a saved state. That takes about 20 seconds and covers `/etc`, etcd and the files of the kubelet on both nodes. Do not change programs in `/usr`: only a new cluster would help then, and `./dryrun test` tells you if that happened.
+
+`setup.yaml` is applied first, and its Pods get ready. After that `setup.sh` runs, which is the place to break something. Let it wait until the damage can be seen. Otherwise a check may pass on the untouched cluster, because Kubernetes has not noticed yet.
+
+The checks run on the host as `root`, also when the API server is down. A check that needs it then fails, and that is right.
+
+Such a question can count for another exam only if that one has clusters for it, which is the key `own_hosts` in its `exam.yaml`. `./dryrun test --together` leaves these questions out.
 
 ## Where questions may come from
 
