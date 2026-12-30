@@ -12,8 +12,9 @@ only_the_page() {
 }
 no_password() {
   is_there
-  # All layers, and everything that the image says about itself
-  if as_candidate podman save --quiet --format docker-archive $image | grep -qa polar-bear-7; then
+  # All layers, and everything that the image says about itself. "grep -q" would stop reading when it finds something,
+  # podman would fail because of that, and the "if" would take it for "not found"
+  if as_candidate podman save --quiet --format docker-archive $image | grep -a polar-bear-7 > /dev/null; then
     echo "The password is still in the image"
     return 1
   fi
