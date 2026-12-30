@@ -1,0 +1,8 @@
+title: Find out why a claim gets no volume
+skills: [persistent-volumes]
+also: {ckad: [volumes]}
+namespace: windmill
+minutes: 6
+starts_broken: true
+docs:
+- https://kubernetes.io/docs/concepts/storage/persistent-volumes/

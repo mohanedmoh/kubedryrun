@@ -1,0 +1,9 @@
+title: Find out why a Pod never starts
+skills: [container-output]
+also: {ckad: [debugging, config-maps]}
+namespace: stables
+minutes: 6
+starts_broken: true
+docs:
+- https://kubernetes.io/docs/tasks/debug/debug-application/debug-init-containers/
+- https://kubernetes.io/docs/concepts/configuration/configmap/
