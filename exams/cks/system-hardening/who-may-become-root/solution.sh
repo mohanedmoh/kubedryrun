@@ -3,7 +3,9 @@ ssh worker <<'NODE'
 sudo -l -U porter
 id porter
 sudo gpasswd --delete porter sudo
-echo 'porter ALL=(root) NOPASSWD: /usr/bin/systemctl status kubelet' | sudo tee /etc/sudoers.d/50-template
+# "is-active" only prints one word. "status" opens the program "less", which runs as root too on older systems, and there
+# it can start a shell (CVE-2023-26604)
+echo 'porter ALL=(root) NOPASSWD: /usr/bin/systemctl is-active kubelet' | sudo tee /etc/sudoers.d/50-template
 sudo visudo --check
 sudo -l -U porter
 

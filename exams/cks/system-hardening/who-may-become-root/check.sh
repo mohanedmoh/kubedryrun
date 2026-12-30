@@ -3,12 +3,12 @@ one_command_left() {
   local rights
   rights=$(ssh worker sudo -l -U porter | sed -n '/may run/,$p' | tail -n +2 | sed 's/^ *//')
   # One line, for root or for all users, without a password, and with nothing after "kubelet"
-  [[ $rights =~ ^\((root|ALL)( : ALL)?\)\ NOPASSWD:\ /usr/bin/systemctl\ status\ kubelet$ ]] ||
+  [[ $rights =~ ^\((root|ALL)( : ALL)?\)\ NOPASSWD:\ /usr/bin/systemctl\ is-active\ kubelet$ ]] ||
     { printf '%s\n' "porter may do this:" "${rights:-nothing}"; return 1; }
 }
 still_sees_the_kubelet() {
   one_command_left
-  prints 'active \(running\)' as_porter sudo -n /usr/bin/systemctl status kubelet
+  prints '^active$' as_porter sudo -n /usr/bin/systemctl is-active kubelet
 }
 only_one_root() {
   prints '^root *$' ssh worker "awk -F: '\$3 == 0 { printf \"%s \", \$1 }' /etc/passwd"
