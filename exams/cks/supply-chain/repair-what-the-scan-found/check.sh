@@ -7,8 +7,7 @@ file_is_clean() {
   prints '^kind: Deployment$' cat $file
   clean $file
 }
-runs_what_the_file_says() {
-  file_is_clean
+runs_and_is_clean() {
   kubectl get deployment planks -o yaml | clean -
   ready deployment/planks
   field deployment/planks '{.spec.template.spec.containers[0].image}' busybox:1.37
@@ -16,4 +15,4 @@ runs_what_the_file_says() {
 }
 
 check 3 "KubeLinter finds nothing in the manifest any more" file_is_clean
-check 3 "The repaired program runs and answers" runs_what_the_file_says
+check 3 "The repaired program runs and answers" runs_and_is_clean
