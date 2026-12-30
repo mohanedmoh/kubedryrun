@@ -15,8 +15,9 @@ new_ones_are_encrypted() {
   return $code
 }
 only_for_root() {
-  encrypted relic
-  prints '^root [46]00$' stat -c '%U %a' /etc/kubernetes/enc/config.yaml
+  local file=/etc/kubernetes/enc/config.yaml
+  yq -e '.resources[].providers[].secretbox.keys[].secret' $file > /dev/null || { echo "There is no key for secretbox in $file"; return 1; }
+  prints '^root [46]00$' stat -c '%U %a' $file
 }
 the_old_one_too() {
   encrypted relic
