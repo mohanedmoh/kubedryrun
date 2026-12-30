@@ -4,7 +4,7 @@ Practice exams for the Certified Kubernetes Application Developer (CKAD) and the
 
 An exam opens in your browser: the question on the left, a terminal on the right, and a clock. At the end you get a score by the official weights and the reason for every lost point. You can also practise single questions, in the browser or in your own terminal.
 
-There are 40 questions so far, and 16 of them count for both exams: the CKAD has 24 to choose from, the CKA 32. Every skill in the two official curricula has at least one. An exam takes 16 questions and starts with those that you have not tried. [Yours](#add-a-question) could be the next one.
+There are 43 questions so far, and 16 of them count for both exams: the CKAD has 24 to choose from, the CKA 35. Every skill in the two official curricula has at least one. An exam takes 16 questions and starts with those that you have not tried. [Yours](#add-a-question) could be the next one.
 
 ⭐ **If kubedryrun is useful to you, [star it on GitHub](https://github.com/mohanedmoh/kubedryrun).** It helps other people find it, and any of them can add a question.
 
@@ -112,7 +112,7 @@ If a cluster does not start because of too few inotify instances, `./dryrun` pri
 
 The questions follow the [official curriculum](https://github.com/cncf/curriculum) and the Kubernetes version of the exam, but none of them comes from a real exam.
 
-The real exam runs in a remote desktop, which this project does not copy. As far as we know, it has no button to start a task again. Here it has one. In the real CKA you return to the first machine before you go to another one, while here `ssh worker` also works from the host of the task. The CKA questions do not cover the upgrade of a cluster yet. Ingress is served by Traefik, because ingress-nginx was retired in March 2026.
+The real exam runs in a remote desktop, which this project does not copy. As far as we know, it has no button to start a task again. Here it has one. In the real CKA you return to the first machine before you go to another one, while here `ssh worker` also works from the host of the task. Ingress is served by Traefik, because ingress-nginx was retired in March 2026.
 
 ## Remove it
 

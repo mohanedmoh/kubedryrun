@@ -1,0 +1,8 @@
+title: Let the kubelet start a Pod by itself
+skills: [self-healing]
+namespace: signalbox
+minutes: 8
+own_cluster: true
+docs:
+- https://kubernetes.io/docs/tasks/configure-pod-container/static-pod/
+- https://kubernetes.io/docs/tasks/configure-pod-container/configure-liveness-readiness-startup-probes/

@@ -4,7 +4,7 @@ Many people have published questions for the CKA. This page thanks them, and it 
 
 On 30 December 2026 we searched GitHub for repositories with CKA questions and solutions, downloaded 479 of them and compared their topics with ours. We wrote our questions from the [official curriculum](https://github.com/cncf/curriculum). No text and no code comes from the repositories below, but they helped in two ways:
 
-- The comparison showed what we lacked: upgrading a cluster, giving a person access with a certificate, priorities of Pods, and Pods that the kubelet starts from a file.
+- The comparison showed what we lacked: upgrading a cluster, giving a person access with a certificate, and Pods that the kubelet starts from a file. We have written a question about each of them since.
 - [Camilool8/kubestronaut-sim](https://github.com/Camilool8/kubestronaut-sim) shows that `kubeadm upgrade` works on the nodes of kind.
 
 The licence is the one that we found in the repository. "None" means that we found none, so ask the author before you copy anything.
