@@ -50,7 +50,7 @@ def test_a_second_ensure_reuses_it_even_if_it_is_broken(exam, own):
     ],
     ids=["objects", "manifests", "kubelet", "everything"],
 )
-def test_whatever_is_broken_it_is_put_back(own, damage):
+def test_whatever_is_broken_it_is_put_back(exam, own, damage):
     before = own.identity()
     own.do("echo key > /etc/ssh/candidate_keys")  # what lets the page log in
     own.run(damage, env={"WORKER": own.nodes[1]}, timeout=90)
@@ -58,6 +58,7 @@ def test_whatever_is_broken_it_is_put_back(own, damage):
     assert state.restore(own)
     assert changes(own) == [] and own.identity() == before
     assert own.do("cat /etc/ssh/candidate_keys") == "key\n"
+    assert own.note("stamp") == hosts.stamp(exam, "with-worker")  # or the next use would build a new cluster
     for node in own.nodes:
         assert own.run("ls /etc/kubernetes/manifests/new.yaml /etc/sysctl.d/new.conf /var/lib/etcd-new", node=node).out == ""
     # A Pod on each node, and a name that CoreDNS must know: everything takes part in this

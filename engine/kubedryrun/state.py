@@ -16,11 +16,12 @@ if TYPE_CHECKING:
 SAVED = "/var/lib/kubedryrun"
 PATIENCE = 120  # seconds until everything must run again
 
-# Docker mounts the first three itself. Without etc/ssh, those who are logged in stay logged in. The Pods of
-# the kubelet have mounts too, and it makes them again.
+# Docker mounts the first three itself. Without etc/ssh, those who are logged in stay logged in, and in
+# etc/kubedryrun the engine keeps its own notes. The Pods of the kubelet have mounts too, and it makes them again.
 FILES = "etc var/lib/kubelet $([ ! -d var/lib/etcd ] || echo var/lib/etcd)"
-WITHOUT = "--exclude=etc/hosts --exclude=etc/hostname --exclude=etc/resolv.conf --exclude=etc/ssh --exclude=var/lib/kubelet/pods"
-LIST = "find etc -path etc/ssh -prune -o -print | sort"
+KEEP = "etc/hosts", "etc/hostname", "etc/resolv.conf", "etc/ssh", "etc/kubedryrun"
+WITHOUT = " ".join(f"--exclude={path}" for path in (*KEEP, "var/lib/kubelet/pods"))
+LIST = f"find etc {' '.join(f'-path {path} -prune -o' for path in KEEP)} -print | sort"
 
 STOP = """
 systemctl stop kubelet
