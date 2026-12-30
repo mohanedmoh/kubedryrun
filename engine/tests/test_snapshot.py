@@ -30,6 +30,17 @@ def test_objects_that_only_follow_others_are_left_out():
     assert snapshot.read([owned, follows, token, item("ConfigMap", "cluster-info", "kube-public")]) == {}
 
 
+def test_the_requests_of_the_nodes_do_not_count():
+    """Kubernetes deletes them after an hour. Those of learners have another signer."""
+
+    def request(name, signer):
+        kind, api = "CertificateSigningRequest", "certificates.k8s.io/v1"
+        return item(kind, name, namespace="", api=api, spec={"signerName": f"kubernetes.io/{signer}"})
+
+    found = snapshot.read([request("csr-x7k2p", "kube-apiserver-client-kubelet"), request("noor", "kube-apiserver-client")])
+    assert [name.name for name in found] == ["noor"]
+
+
 def test_differences_are_named():
     before = {Name("", "ConfigMap", "a", "same"): "1", Name("", "ConfigMap", "a", "other"): "1", Name("", "Pod", "a", "old"): "1"}
     after = {Name("", "ConfigMap", "a", "same"): "1", Name("", "ConfigMap", "a", "other"): "2", Name("", "Pod", "a", "new"): "1"}

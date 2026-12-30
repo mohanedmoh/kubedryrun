@@ -54,6 +54,8 @@ def read(items: Iterable[dict]) -> dict[Name, dict]:
             continue  # comes and goes with the object it follows
         if meta["name"].startswith("bootstrap-token-") or meta["name"] == "cluster-info":
             continue  # part of creating the cluster, and changed by it a day later
+        if item.get("spec", {}).get("signerName") == "kubernetes.io/kube-apiserver-client-kubelet":
+            continue  # the request with which a node joined, deleted an hour later
         item.pop("status", None)
         for key in ("managedFields", "resourceVersion", "uid", "creationTimestamp", "generation"):
             meta.pop(key, None)
