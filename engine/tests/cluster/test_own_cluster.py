@@ -97,6 +97,7 @@ def test_it_is_put_back_after_its_machines_got_other_addresses(own):
     before = {node: address(node) for node in own.nodes}
     hosts.docker("stop", *own.nodes)
     hosts.docker("start", *sorted(own.nodes, key=lambda node: ip_address(before[node]), reverse=True))
+    own.boot()
     assert all(address(node) != before[node] for node in own.nodes)
     assert state.restore(own)
     assert changes(own) == []

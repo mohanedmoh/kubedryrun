@@ -139,6 +139,15 @@ def test_a_stopped_cluster_is_started_again_with_its_work(exam, host):
     assert done.out.startswith("work\nconfigmap/kept\n"), done
 
 
+def test_no_command_enters_a_cluster_before_it_has_booted(host):
+    """While one of them runs, kind does not start the kubelet."""
+    subprocess.run(["docker", "stop", host.container], check=True, capture_output=True)
+    host.wake()
+    group = host.run("cat /proc/self/cgroup; systemctl is-system-running").out
+    assert host.answers()
+    assert "0::/\n" not in group and "offline" not in group, group
+
+
 def test_an_add_on_that_crashed_too_often_is_started_again_at_once(host):
     """That happens after a start, because the add-ons run before the network does."""
     host.do("""

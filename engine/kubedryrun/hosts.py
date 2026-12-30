@@ -7,6 +7,7 @@ import io
 import os
 import subprocess
 import tarfile
+import time
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from typing import NamedTuple
@@ -68,6 +69,12 @@ set -eu
 mkdir -p {NOTES}
 echo worker > {NOTES}/name
 cat > /etc/ssh/candidate_keys
+"""
+
+# Before that, a command ends up in the top control group of the node, and that must be empty for the kubelet
+BOOTED = """
+cd /sys/fs/cgroup
+{ [ ! -f cgroup.controllers ] || [ -n "$(cat cgroup.subtree_control)" ]; } && systemctl show --property Version >/dev/null
 """
 
 # On the server's side, because a large type does not fit into the note that kubectl leaves on an object otherwise.
@@ -201,7 +208,16 @@ class Host:
             return False
         say(f"Starting the cluster {self.name} again.")
         docker("start", *self.nodes)
+        self.boot()
         return True
+
+    def boot(self) -> None:
+        """Waits until systemd runs on all nodes. kind does not start the kubelet while a command that came earlier runs."""
+        for node in self.nodes:
+            for _ in range(100):
+                if self.run(BOOTED, node=node, timeout=5).code == 0:
+                    break
+                time.sleep(0.2)
 
     def answers(self, within=120) -> bool:
         """Waits until the cluster and everything that belongs to it is ready. What learners made does not count."""
