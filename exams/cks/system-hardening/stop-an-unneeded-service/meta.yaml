@@ -1,0 +1,11 @@
+title: Remove a service that nobody needs
+skills: [host-footprint]
+namespace: wharf
+minutes: 7
+own_cluster: true
+docs:
+- https://kubernetes.io/docs/concepts/security/cloud-native-security/
+- https://kubernetes.io/docs/reference/networking/ports-and-protocols/
+based_on:
+- https://github.com/rnjsxodyd90/CKS-prep
+- https://github.com/stephrobert/kubernetes-dsoxlab-training

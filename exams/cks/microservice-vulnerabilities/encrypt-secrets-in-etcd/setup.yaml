@@ -1,0 +1,13 @@
+apiVersion: v1
+kind: Secret
+metadata:
+  name: relic
+stringData:
+  place: under the third stone
+---
+apiVersion: v1
+kind: Secret
+metadata:
+  name: parchment
+stringData:
+  text: left behind in 1482

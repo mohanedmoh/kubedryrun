@@ -1,0 +1,10 @@
+title: Encrypt Secrets in etcd
+skills: [secrets]
+namespace: crypt
+minutes: 13
+own_cluster: true
+docs:
+- https://kubernetes.io/docs/tasks/administer-cluster/encrypt-data/
+based_on:
+- https://github.com/rnjsxodyd90/CKS-prep
+- https://github.com/DevOpsDerek/kubestronaut

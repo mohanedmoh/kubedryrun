@@ -1,0 +1,10 @@
+title: Take away rights on a node
+skills: [host-identity]
+namespace: lodge
+minutes: 8
+own_cluster: true
+docs:
+- https://kubernetes.io/docs/concepts/security/cloud-native-security/
+based_on:
+- https://github.com/stephrobert/kubernetes-dsoxlab-training
+- https://github.com/runbook-cloud/sevzero
