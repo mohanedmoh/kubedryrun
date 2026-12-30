@@ -1,6 +1,7 @@
 title: Find a package with a list of what is in an image
 skills: [know-the-supply-chain]
-namespace: refinery
+namespace: warehouse
 minutes: 9
 docs:
 - https://kubernetes-sigs.github.io/bom/cli-reference/bom_generate/
+based_on: [https://github.com/rnjsxodyd90/CKS-prep]

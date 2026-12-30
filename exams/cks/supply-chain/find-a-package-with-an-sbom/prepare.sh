@@ -1,7 +1,7 @@
 # The tool bom, and the images as files. All of it stays on the host, so this takes time only once
 machine=$(dpkg --print-architecture)
-mkdir -p /var/lib/kubedryrun/refinery
-cd /var/lib/kubedryrun/refinery || exit
+mkdir -p /var/lib/kubedryrun/warehouse
+cd /var/lib/kubedryrun/warehouse || exit
 case $machine in
   amd64) sum=cafd00b75a8df860fec54d19b9e24fb48556c0848d0abf9e40cd2eabb11a8710 ;;
   arm64) sum=921ad8ecd43b79b6f33122a6e85cb2a663e47b54007f08aceaf4e844a9c007cd ;;

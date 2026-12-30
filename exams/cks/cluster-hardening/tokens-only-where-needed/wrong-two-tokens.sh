@@ -1,7 +1,7 @@
 # The courier has the new token, but also still the one for the API server. And the new one is for nobody in particular.
-kubectl -n mailroom patch serviceaccount default --patch='{"automountServiceAccountToken": false}'
-kubectl -n mailroom patch deployment sorter --patch='{"spec": {"template": {"spec": {"automountServiceAccountToken": false}}}}'
-kubectl -n mailroom patch deployment courier --patch='
+kubectl -n letterbox patch serviceaccount default --patch='{"automountServiceAccountToken": false}'
+kubectl -n letterbox patch deployment sorter --patch='{"spec": {"template": {"spec": {"automountServiceAccountToken": false}}}}'
+kubectl -n letterbox patch deployment courier --patch='
 spec:
   template:
     spec:
@@ -18,5 +18,5 @@ spec:
               path: token
               expirationSeconds: 3600
 '
-kubectl -n mailroom rollout status deployment sorter --timeout=60s
-kubectl -n mailroom rollout status deployment courier --timeout=60s
+kubectl -n letterbox rollout status deployment sorter --timeout=60s
+kubectl -n letterbox rollout status deployment courier --timeout=60s

@@ -1,1 +1,1 @@
-kubectl label namespace shipyard images=checked
+kubectl label namespace drydock images=checked

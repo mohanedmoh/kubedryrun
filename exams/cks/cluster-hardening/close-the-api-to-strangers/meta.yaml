@@ -5,3 +5,4 @@ minutes: 7
 docs:
 - https://kubernetes.io/docs/reference/access-authn-authz/authentication/#anonymous-requests
 - https://kubernetes.io/docs/reference/access-authn-authz/rbac/
+based_on: [https://github.com/DevOpsDerek/kubestronaut]

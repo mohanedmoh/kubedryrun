@@ -3,7 +3,7 @@ kubectl apply -f - <<'YAML'
 apiVersion: admissionregistration.k8s.io/v1
 kind: ValidatingAdmissionPolicy
 metadata:
-  name: shipyard-registry
+  name: drydock-registry
 spec:
   matchConstraints:
     resourceRules:
@@ -20,9 +20,9 @@ spec:
 apiVersion: admissionregistration.k8s.io/v1
 kind: ValidatingAdmissionPolicyBinding
 metadata:
-  name: shipyard-registry
+  name: drydock-registry
 spec:
-  policyName: shipyard-registry
+  policyName: drydock-registry
   validationActions: [Deny]
   matchResources:
     namespaceSelector:

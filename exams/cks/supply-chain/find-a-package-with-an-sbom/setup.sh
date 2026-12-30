@@ -1,1 +1,1 @@
-cp /var/lib/kubedryrun/refinery/{front,manual,store}.tar /opt/course/refinery
+cp /var/lib/kubedryrun/warehouse/{front,manual,store}.tar /opt/course/warehouse

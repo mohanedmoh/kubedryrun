@@ -1,9 +1,9 @@
 # The setting on a ServiceAccount counts for its Pods from now on. A change in the Pod template also makes new Pods
-kubectl -n mailroom patch serviceaccount sorter --patch='{"automountServiceAccountToken": false}'
-kubectl -n mailroom patch serviceaccount default --patch='{"automountServiceAccountToken": false}'
-kubectl -n mailroom patch deployment sorter --patch='{"spec": {"template": {"spec": {"automountServiceAccountToken": false}}}}'
+kubectl -n letterbox patch serviceaccount sorter --patch='{"automountServiceAccountToken": false}'
+kubectl -n letterbox patch serviceaccount default --patch='{"automountServiceAccountToken": false}'
+kubectl -n letterbox patch deployment sorter --patch='{"spec": {"template": {"spec": {"automountServiceAccountToken": false}}}}'
 
-kubectl -n mailroom patch deployment courier --patch='
+kubectl -n letterbox patch deployment courier --patch='
 spec:
   template:
     spec:
@@ -23,5 +23,5 @@ spec:
               audience: parcel-desk
               expirationSeconds: 3600
 '
-kubectl -n mailroom rollout status deployment sorter --timeout=60s
-kubectl -n mailroom rollout status deployment courier --timeout=60s
+kubectl -n letterbox rollout status deployment sorter --timeout=60s
+kubectl -n letterbox rollout status deployment courier --timeout=60s

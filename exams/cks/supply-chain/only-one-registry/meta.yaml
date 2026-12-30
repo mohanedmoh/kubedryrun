@@ -1,7 +1,10 @@
 title: Accept images from one registry only
 skills: [trusted-artifacts]
-namespace: shipyard
+namespace: drydock
 minutes: 10
 docs:
 - https://kubernetes.io/docs/reference/access-authn-authz/validating-admission-policy/
 - https://kubernetes.io/docs/reference/using-api/cel/
+based_on:
+- https://github.com/rnjsxodyd90/CKS-prep
+- https://github.com/DevOpsDerek/kubestronaut

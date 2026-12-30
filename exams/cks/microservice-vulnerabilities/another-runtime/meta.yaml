@@ -4,3 +4,6 @@ namespace: laboratory
 minutes: 6
 docs:
 - https://kubernetes.io/docs/concepts/containers/runtime-class/
+based_on:
+- https://github.com/rnjsxodyd90/CKS-prep
+- https://github.com/DevOpsDerek/kubestronaut

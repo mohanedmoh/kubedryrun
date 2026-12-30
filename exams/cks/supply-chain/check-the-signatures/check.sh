@@ -1,5 +1,5 @@
 refused() {
-  local file=/opt/course/courthouse/refused.txt
+  local file=/opt/course/tribunal/refused.txt
   [[ -s $file ]] || { echo "The file $file is missing or empty"; return 1; }
   # With or without a folder in front of the name
   tr -d ' \r' < $file | sed 's|.*/||' | grep -v '^$' | sort -u

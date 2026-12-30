@@ -4,4 +4,6 @@ namespace: customs
 minutes: 5
 docs:
 - https://kubernetes.io/docs/tasks/tools/install-kubectl-linux/
-- https://kubernetes.io/docs/concepts/security/supply-chain-security/
+based_on:
+- https://github.com/DevOpsDerek/kubestronaut
+- https://github.com/D00D33/cks-practice-exam

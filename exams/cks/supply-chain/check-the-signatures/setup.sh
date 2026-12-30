@@ -1,5 +1,5 @@
 # New keys every time. The private ones are deleted at once
-cd /opt/course/courthouse || exit
+cd /opt/course/tribunal || exit
 keys=$(mktemp -d)
 for name in build stranger; do
   openssl ecparam -name prime256v1 -genkey -noout -out "$keys/$name"
@@ -12,7 +12,7 @@ apiVersion: apps/v1
 kind: Deployment
 metadata:
   name: gavel
-  namespace: courthouse
+  namespace: tribunal
 spec:
   selector:
     matchLabels:

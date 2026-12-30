@@ -5,3 +5,6 @@ minutes: 8
 docs:
 - https://kubernetes.io/docs/tasks/debug/debug-application/get-shell-running-container/
 - https://kubernetes.io/docs/tasks/debug/debug-cluster/crictl/
+based_on:
+- https://github.com/rnjsxodyd90/CKS-prep
+- https://github.com/DevOpsDerek/kubestronaut

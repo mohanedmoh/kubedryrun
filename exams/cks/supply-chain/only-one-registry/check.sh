@@ -12,19 +12,19 @@ refused() {
     echo "The API server accepts a Pod with the images ${*:2}"
     return 1
   fi
-  grep -q shipyard-registry <<< "$answer" || { echo "$answer"; return 1; }
+  grep -q drydock-registry <<< "$answer" || { echo "$answer"; return 1; }
 }
 refuses_other_registries() {
-  refused shipyard busybox:1.37
-  refused shipyard registry.k8s.io.example.com/pause:3.10
+  refused drydock busybox:1.37
+  refused drydock registry.k8s.io.example.com/pause:3.10
 }
 refuses_init_containers() {
-  refused shipyard $permitted docker.io/library/busybox:1.37
+  refused drydock $permitted docker.io/library/busybox:1.37
 }
 accepts_the_rest() {
   refuses_other_registries
-  pod shipyard $permitted
-  pod shipyard $permitted $permitted
+  pod drydock $permitted
+  pod drydock $permitted $permitted
   pod default busybox:1.37
 }
 

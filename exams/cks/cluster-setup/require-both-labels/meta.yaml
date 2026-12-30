@@ -3,3 +3,4 @@ skills: [cluster-access]
 namespace: citadel
 minutes: 8
 docs: [https://kubernetes.io/docs/concepts/services-networking/network-policies/]
+based_on: [https://github.com/D00D33/cks-practice-exam]

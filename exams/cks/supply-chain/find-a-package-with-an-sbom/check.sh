@@ -1,4 +1,4 @@
-folder=/opt/course/refinery
+folder=/opt/course/warehouse
 version() { jq -er '.packages[] | select(.name == "pcre").versionInfo' $folder/sbom.json; }
 is_spdx() {
   prints '^SPDX-' jq -r .spdxVersion $folder/sbom.json
