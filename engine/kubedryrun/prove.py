@@ -10,7 +10,7 @@ from .hosts import Host
 from .reset import belongs, clear_host, reset_host, reset_scenario
 from .scenarios import Scenario
 from .snapshot import baseline, checksums, objects
-from .start import start
+from .start import start, why
 
 
 # Seconds that checks may wait. A wrong answer gets as long as in a real grading, a solution on a slow machine longer.
@@ -33,12 +33,13 @@ def prove(exam: Exam, host: Host, scenario: Scenario) -> Iterator[Step]:
         if file is not answers[0]:
             reset_host(exam, host) if own else clear_host(host)
             start(host, scenario)
-        done = host.run(f"set -e\n{file.read_text()}", user="candidate", timeout=120)
+        limit = 300 if own else 120
+        done = host.run(f"set -e\n{file.read_text()}", user="candidate", timeout=limit)
         harm = "" if own else damage(host, scenario, strays=file in scenario.wrong)
         if harm:
             yield Step(False, file.name, harm)
         elif done.code:
-            yield Step(False, file.name, f"stopped: {done.reason if done.code != 124 else 'took longer than two minutes'}")
+            yield Step(False, file.name, f"stopped: {why(done, limit)}")
         else:
             wait = WRONG if file in scenario.wrong else SOLUTION
             yield judge(file, grade(host, scenario, wait))

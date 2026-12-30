@@ -68,6 +68,7 @@ exams/ckad/services-networking/allow-frontend-only/
   meta.yaml          title, skills, namespace, minutes, docs links, sources
   question.md        what the candidate reads
   setup.yaml         starting state (optional; setup.sh also works)
+  prepare.sh         slow downloads, only with a cluster of its own (optional)
   solution.sh        the expected solution
   check.sh           the checks and their points
   solution-*.sh      other valid answers (optional)
@@ -142,6 +143,8 @@ A new cluster takes about two minutes, and proving one question needs a fresh on
 
 The state is a tar archive on each node, with `/etc`, `/var/lib/etcd` and `/var/lib/kubelet`. Whatever is new in `/etc` is removed. This needs nothing from the broken cluster except its machines: it also works after `kubeadm reset`, or without a kubelet or a container runtime. It takes about 20 seconds. If the cluster does not come back, a new one is made.
 
+Programs are not in the archive, because they are big and hardly any task replaces them. The one about an upgrade does, so it keeps the old ones in `/var/lib/kubedryrun/bin`, and the engine puts back what it finds there. That upgrade goes from one patch version to the next: it has the same steps as a bigger one, and needs no second node image.
+
 A cluster from a saved state believes that all its Pods are ready, because etcd says so. The engine only trusts what is newer: a sign of life from every node, and a new start of every container.
 
 Only the machine must be there for a grade. If the API server is down, the checks that need it fail, because that can be the very thing that the learner should have repaired.
@@ -154,7 +157,6 @@ All three exams share the same setup: 2 hours, 15 to 20 tasks, `ssh` to a host p
 
 | For | What it still needs | Known so far |
 |---|---|---|
-| CKA | Cluster upgrades. This is the one well-known kind of task that is still missing | They need a second version of Kubernetes, which is another 1.3 GB. kubeadm's own test tool, kinder, does them on kind nodes |
 | CKS | Audit log, encryption of Secrets, admission webhooks | Changes to API server files, so a cluster of its own |
 | CKS | Cilium, Istio, Falco | All three have official pages for kind. Falco's page says it does not work with Docker on macOS |
 | CKS | gVisor | Its docs only cover minikube, so try it on kind first |

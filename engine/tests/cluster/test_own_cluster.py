@@ -47,8 +47,9 @@ def test_a_second_ensure_reuses_it_even_if_it_is_broken(exam, own):
         "sed -i s/2379/2399/ /etc/kubernetes/manifests/kube-apiserver.yaml; echo x > /etc/kubernetes/manifests/new.yaml",
         "rm /var/lib/kubelet/config.yaml; systemctl disable --now kubelet; echo '[broken' > /etc/containerd/config.toml",
         "kubeadm reset --force; rm -rf /etc/kubernetes; mkdir -p /var/lib/etcd-new/member; systemctl stop containerd",
+        "cd /usr/bin; mkdir /var/lib/kubedryrun/bin; cp -a kubelet /var/lib/kubedryrun/bin; rm kubelet; systemctl restart kubelet",
     ],
-    ids=["objects", "manifests", "kubelet", "everything"],
+    ids=["objects", "manifests", "kubelet", "everything", "programs"],
 )
 def test_whatever_is_broken_it_is_put_back(exam, own, damage):
     before = own.identity()

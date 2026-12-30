@@ -41,6 +41,7 @@ tar -cSf {SAVED}/files.tar {WITHOUT} {FILES}
 ls var/lib | sort > {SAVED}/lib
 """
 
+# Programs are big and hardly ever change. A scenario that replaces some keeps the old ones in {SAVED}/bin.
 # What is new has to go too, for example another manifest for the kubelet, or another folder with data of etcd
 UNPACK = f"""
 systemctl stop kubelet
@@ -53,6 +54,7 @@ grep -o ' /var/lib/kubelet/pods/[^ ]*' /proc/mounts | xargs -r umount
 rm -rf /var/lib/kubelet /var/lib/etcd/*
 ls var/lib | sort | comm -23 - {SAVED}/lib | sed 's|^|/var/lib/|' | xargs -r -d '\\n' rm -rf
 tar -xf {SAVED}/files.tar var
+[ ! -d {SAVED}/bin ] || cp -a --remove-destination {SAVED}/bin/. usr/bin/
 sysctl -qw net.ipv4.ip_forward=1
 """
 

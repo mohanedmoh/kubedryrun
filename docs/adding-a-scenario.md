@@ -180,9 +180,13 @@ Pods that ignore the stop signal, such as a shell with an endless loop, take 30 
 
 With `own_cluster: true`, nothing else runs on the cluster of your question. It has a control plane, which is also the host that the learner logs in to, and one worker. From the host, `ssh worker` leads to the worker, in the question as well as in your scripts. Both `candidate` and `root` can use it, and `sudo` works on both machines.
 
-After each answer the engine puts the cluster back from a saved state. That takes about 20 seconds and covers `/etc`, etcd and the files of the kubelet on both nodes. Do not change programs in `/usr`: only a new cluster would help then, and `./dryrun test` tells you if that happened.
+After each answer the engine puts the cluster back from a saved state. That takes about 20 seconds and covers `/etc`, etcd and the files of the kubelet on both nodes. Programs in `/usr/bin` are not covered. If your question replaces some, copy the old ones to `/var/lib/kubedryrun/bin` first, and the engine puts them back too. If something else in `/usr` is damaged, only a new cluster helps, and `./dryrun test` tells you if that happened.
 
 `setup.yaml` is applied first, and its Pods get ready. After that `setup.sh` runs, which is the place to break something. Let it wait until the damage can be seen. Otherwise a check may pass on the untouched cluster, because Kubernetes has not noticed yet.
+
+Slow downloads belong in a file `prepare.sh`. It runs as `root` before the setup and may take ten minutes. Keep what it downloads in `/var/lib/kubedryrun`, which stays when the cluster is put back, and let it download only what is missing. `upgrade-the-control-plane` does both.
+
+Answers may take five minutes instead of two.
 
 The checks run on the host as `root`, also when the API server is down. A check that needs it then fails, and that is right.
 

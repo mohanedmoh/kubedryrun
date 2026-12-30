@@ -15,7 +15,7 @@ from .data import read_lines
 from .exams import Exam, all_exams, load_exam
 from .scenarios import Scenario, load_scenarios
 
-FILES = ["meta.yaml", "question.md", "setup.yaml", "setup.sh", "solution.sh", "check.sh"]
+FILES = ["meta.yaml", "question.md", "prepare.sh", "setup.yaml", "setup.sh", "solution.sh", "check.sh"]
 NOTICE = ROOT / "NOTICE"
 PATTERNS = ["solution-*.sh", "wrong-*.sh", "files/"]
 NUMBERS = dict(zip("one two three four five six seven eight nine ten".split(), range(1, 11)))
@@ -71,6 +71,8 @@ def files(scenario: Scenario, exam: Exam) -> Iterator[Finding]:
     for path in sorted(scenario.path.iterdir()):
         if path.name.startswith(".") or path.name.endswith("~"):  # made by editors
             continue
+        if path.name == "prepare.sh" and not scenario.own_cluster:
+            yield error(path, "only a scenario with 'own_cluster: true' may have this file")
         if path.name in FILES or (path.name == "files" and path.is_dir()):
             continue
         if path.match("solution-*.sh") or path.match("wrong-*.sh"):

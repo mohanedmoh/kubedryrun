@@ -5,11 +5,13 @@ from dataclasses import replace
 import pytest
 
 from fakes import FakeHost
-from kubedryrun import Problem, cli, exams as exams_module, hosts, reset, session, start
+from kubedryrun import Problem, cli, exams as exams_module, hosts, prove, reset, session, start
 from kubedryrun.exams import load_exam
 from kubedryrun.grade import Grade, Result
+from kubedryrun.hosts import Done
 from kubedryrun.lint import lint
 from kubedryrun.pick import pick
+from kubedryrun.progress import fingerprint
 from kubedryrun.prove import Step
 from kubedryrun.scenarios import find
 from kubedryrun.session import Session
@@ -281,3 +283,62 @@ def test_reset_puts_back_the_whole_cluster(commands, monkeypatch, capsys):
     assert cli.main(["reset", "boil-water"]) == 0
     assert done == ["tea03", "boil-water"]
     assert capsys.readouterr().out == "boil-water starts again on tea03.\n"
+
+
+class Recorder:
+    """Writes down what runs on it, and for how long it may run."""
+
+    name = "tea03"
+
+    def __init__(self, code=0):
+        self.code, self.scripts = code, {}
+
+    def run(self, script, timeout=60, **options):
+        self.scripts[script.splitlines()[-1]] = timeout
+        return Done(self.code, "", "")
+
+    def do(self, script, **options):
+        self.scripts["namespace"] = 60
+        return ""
+
+
+def test_slow_downloads_get_more_time_and_come_first(own):
+    scenario = find("boil-water", own)
+    (scenario.path / "prepare.sh").write_text("curl water\n")
+    (scenario.path / "setup.sh").write_text("break it\n")
+    host = Recorder()
+    start.start(host, scenario)
+    assert list(host.scripts.items()) == [("curl water", 600), ("namespace", 60), ("break it", 120)]
+
+
+def test_a_download_that_takes_too_long_is_named(own):
+    scenario = find("boil-water", own)
+    (scenario.path / "prepare.sh").write_text("curl water\n")
+    with pytest.raises(Problem, match="prepare.sh: took longer than ten minutes"):
+        start.start(Recorder(code=124), scenario)
+
+
+def test_only_a_cluster_of_its_own_can_be_prepared(own, change):
+    file = own / "demo/kettle/boil-water/prepare.sh"
+    file.write_text("curl -s water\n")
+    assert [str(f) for f in lint(["boil-water"], own)] == []
+    change(META, "own_cluster: true", "own_cluster: false")
+    found = [str(f).removeprefix(f"{own}/") for f in lint(["boil-water"], own)]
+    assert found == ["demo/kettle/boil-water/prepare.sh: error: only a scenario with 'own_cluster: true' may have this file"]
+
+
+def test_what_is_prepared_is_part_of_the_task(own):
+    before = fingerprint(find("boil-water", own))
+    (own / "demo/kettle/boil-water/prepare.sh").write_text("curl water\n")
+    assert fingerprint(find("boil-water", own)) != before
+
+
+@pytest.mark.parametrize("name, seconds, text", [("boil-water", 300, "five"), ("serve-tea", 120, "two")])
+def test_an_answer_that_repairs_a_cluster_may_take_longer(own, monkeypatch, name, seconds, text):
+    for function in ("reset_host", "start", "clear_host", "damage"):
+        monkeypatch.setattr(prove, function, lambda *args, **options: "")
+    monkeypatch.setattr(prove, "grade", lambda *args, **options: Grade([Result(False, 4, "all", "")], 4))
+    scenario, host = find(name, own), Recorder(code=124)
+    steps = {step.name: step.text for step in prove.prove(load_exam("demo", own), host, scenario)}
+    assert set(host.scripts.values()) == {seconds}
+    assert steps["solution.sh"] == f"stopped: took longer than {text} minutes"

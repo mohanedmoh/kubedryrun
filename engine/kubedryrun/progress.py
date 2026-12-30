@@ -55,7 +55,7 @@ def fingerprint(scenario: Scenario) -> str:
     total = hashlib.sha256(scenario.namespace.encode())
     for path in sorted(p for p in scenario.path.rglob("*") if p.is_file()):
         name = path.relative_to(scenario.path).as_posix()
-        if name in ("question.md", "check.sh", "setup.sh", "setup.yaml") or name.startswith("files/"):
+        if name in ("question.md", "check.sh", "prepare.sh", "setup.sh", "setup.yaml") or name.startswith("files/"):
             total.update(name.encode() + path.read_bytes())
     return total.hexdigest()[:12]
 
