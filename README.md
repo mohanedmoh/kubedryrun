@@ -4,7 +4,7 @@ Practice exams for the Certified Kubernetes Application Developer (CKAD) and the
 
 An exam opens in your browser: the question on the left, a terminal on the right, and a clock. At the end you get a score by the official weights and the reason for every lost point. You can also practise single questions, in the browser or in your own terminal.
 
-There are 48 questions so far, and 20 of them count for both exams: the CKAD has 28 to choose from, the CKA 40. Every skill in the two official curricula has at least one. An exam takes 16 questions and starts with those that you have not tried. [Yours](#add-a-question) could be the next one.
+There are 78 questions so far, and 33 of them count for both exams: the CKAD has 48 to choose from, the CKA 63. Every skill in the two official curricula has at least one. An exam takes 16 questions and starts with those that you have not tried. [Yours](#add-a-question) could be the next one.
 
 ⭐ **If kubedryrun is useful to you, [star it on GitHub](https://github.com/mohanedmoh/kubedryrun).** It helps other people find it, and any of them can add a question.
 
@@ -125,7 +125,16 @@ Then delete the folder.
 
 ## Thanks
 
-Some of the questions build on collections that others have made and shared. Thank you to Dimitris-Ilias Gkanatsios for [CKAD-exercises](https://github.com/dgkanatsios/CKAD-exercises), to James Buckett for [ckad-questions](https://github.com/jamesbuckett/ckad-questions) and to Petko Samardzhiev for [CKAD-MockExam](https://github.com/PSamardzhiev/CKAD-MockExam). [NOTICE](NOTICE) has their licences, and the solution of a question links to its source.
+Some of the questions build on collections that others have made and shared. Thank you to
+
+- Dimitris-Ilias Gkanatsios for [CKAD-exercises](https://github.com/dgkanatsios/CKAD-exercises)
+- James Buckett for [ckad-questions](https://github.com/jamesbuckett/ckad-questions)
+- Petko Samardzhiev for [CKAD-MockExam](https://github.com/PSamardzhiev/CKAD-MockExam)
+- the contributors of [sevzero](https://github.com/runbook-cloud/sevzero)
+- the contributors of [seatrials-lab](https://github.com/user-cube/seatrials-lab)
+- Stéphane Robert for [kubernetes-dsoxlab-training](https://github.com/stephrobert/kubernetes-dsoxlab-training)
+
+[NOTICE](NOTICE) has their licences, and the solution of a question links to its source.
 
 ## Licence
 
