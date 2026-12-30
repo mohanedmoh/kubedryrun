@@ -2,6 +2,7 @@
 
 import time
 from dataclasses import replace
+from ipaddress import ip_address
 
 import pytest
 
@@ -69,3 +70,16 @@ def test_whatever_is_broken_it_is_put_back(exam, own, damage):
         kubectl create service clusterip web --tcp=80
         kubectl rollout status deployment web --timeout=60s
         for i in $(seq 5); do kubectl exec deployment/web -- wget -qO- -T2 http://web/passwd && exit; done; exit 1""", timeout=90)
+
+
+def test_it_is_put_back_after_its_machines_got_other_addresses(own):
+    def address(node):
+        return hosts.docker("inspect", "-f", "{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}", node)
+
+    # Docker gives the lowest free address to whoever starts first
+    before = {node: address(node) for node in own.nodes}
+    hosts.docker("stop", *own.nodes)
+    hosts.docker("start", *sorted(own.nodes, key=lambda node: ip_address(before[node]), reverse=True))
+    assert all(address(node) != before[node] for node in own.nodes)
+    assert state.restore(own)
+    assert changes(own) == []

@@ -39,6 +39,20 @@ cd /
 tar -cSf {SAVED}/files.tar {WITHOUT} {FILES}
 {LIST} > {SAVED}/etc
 ls var/lib | sort > {SAVED}/lib
+cp /kind/old-ipv4 {SAVED}/address
+"""
+
+# Docker may give a machine another address when it starts again. Then kind repairs these files and the certificate
+# of the API server, but those in the archive still have the old address
+NEW_ADDRESS = f"""
+old=$(cat {SAVED}/address) new=$(cat /kind/old-ipv4)
+if [ "$old" != "$new" ]; then
+  grep -rlwF "$old" etc/kubernetes var/lib/kubelet/kubeadm-flags.env | xargs -r sed -i "s/\\b${{old//./\\\\.}}\\b/$new/g"
+  [ ! -f etc/kubernetes/pki/apiserver.key ] || {{
+    rm etc/kubernetes/pki/apiserver.crt etc/kubernetes/pki/apiserver.key
+    kubeadm init phase certs apiserver --config /kind/kubeadm.conf
+  }}
+fi
 """
 
 # Programs are big and hardly ever change. A scenario that replaces some keeps the old ones in {SAVED}/bin.
@@ -55,6 +69,7 @@ rm -rf /var/lib/kubelet /var/lib/etcd/*
 ls var/lib | sort | comm -23 - {SAVED}/lib | sed 's|^|/var/lib/|' | xargs -r -d '\\n' rm -rf
 tar -xf {SAVED}/files.tar var
 [ ! -d {SAVED}/bin ] || cp -a --remove-destination {SAVED}/bin/. usr/bin/
+{NEW_ADDRESS}
 sysctl -qw net.ipv4.ip_forward=1
 """
 
