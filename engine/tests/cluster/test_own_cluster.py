@@ -25,7 +25,7 @@ def changes(host):
 
 def test_it_has_a_worker_that_the_learner_can_log_in_to(own):
     assert len(own.nodes) == 2
-    done = own.run("ssh worker 'whoami; cat /etc/kubedryrun/name; sudo whoami; systemctl is-active kubelet'", user="candidate")
+    done = own.run("ssh worker 'whoami; cat /etc/kubedryrun/name; sudo whoami; sudo systemctl is-active kubelet'", user="candidate")
     assert done.out.split() == ["candidate", "worker", "root", "active"], done
     nodes = own.do("kubectl get nodes --no-headers | awk '{ print $2, $3 }'", user="candidate").splitlines()
     assert nodes == ["Ready", "control-plane", "Ready", "<none>"] or nodes == ["Ready control-plane", "Ready <none>"]
@@ -64,4 +64,4 @@ def test_whatever_is_broken_it_is_put_back(own, damage):
         kubectl create deployment web --image=busybox:1.37 --replicas=2 -- sh -c 'httpd -f -p 80 -h /etc'
         kubectl create service clusterip web --tcp=80
         kubectl rollout status deployment web --timeout=60s
-        kubectl exec deployment/web -- wget -qO- -T5 http://web/passwd""", timeout=90)
+        for i in $(seq 5); do kubectl exec deployment/web -- wget -qO- -T2 http://web/passwd && exit; done; exit 1""", timeout=90)

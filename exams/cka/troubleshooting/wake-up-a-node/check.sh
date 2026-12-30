@@ -4,7 +4,7 @@ lamps_burn() {
 }
 stays_on() {
   kubectl wait node --all --for=condition=Ready --timeout=2s
-  prints '^enabled$' ssh worker systemctl is-enabled kubelet
+  prints '^enabled$' ssh worker sudo systemctl is-enabled kubelet
 }
 
 WITHIN=30 check 3 "Both nodes are ready" kubectl wait node --all --for=condition=Ready --timeout=2s

@@ -5,7 +5,7 @@ forwards() {
 }
 is_a_node() {
   kubectl wait node -l '!node-role.kubernetes.io/control-plane' --for=condition=Ready --timeout=2s
-  prints '^(enabled|active)$' ssh worker systemctl is-active kubelet
+  prints '^(enabled|active)$' ssh worker sudo systemctl is-active kubelet
 }
 
 check 2 "The machine forwards packets, also after a restart" forwards

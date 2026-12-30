@@ -4,8 +4,8 @@ That is several times faster than a new cluster, and it needs nothing from the b
 """
 
 import hashlib
-import time
 from concurrent.futures import ThreadPoolExecutor
+from datetime import UTC, datetime
 from typing import TYPE_CHECKING
 
 from . import Problem, snapshot
@@ -53,18 +53,13 @@ tar -xf {SAVED}/files.tar var
 sysctl -qw net.ipv4.ip_forward=1
 """
 
-# The saved cluster believes that all its Pods are ready and all its nodes are there. So it only counts what
-# is newer: a sign of life from every node, and new Pods that somebody has planned, made and started.
+# The saved cluster believes that all its nodes are there and all its Pods are ready. So only what is newer than
+# $BEGIN counts: a sign of life from every node, and a new start of every container.
 WAIT = """
-begin=$(date -u +%FT%TZ)
 until kubectl get --raw=/readyz >/dev/null 2>&1; do sleep 0.3; done
-made='.items | map(select(.metadata.ownerReferences[0].kind == "ReplicaSet"))'
-kubectl get pod -A -o json | jq -r "$made[].metadata | .namespace + \\" \\" + .name" | while read -r space name; do
-  kubectl -n "$space" delete pod "$name" --grace-period=0 --force
-done >/dev/null 2>&1
-until kubectl get lease -n kube-node-lease -o json | jq -e --arg begin "$begin" '.items | all(.spec.renewTime > $begin)' &&
-  kubectl get pod -A -o json | jq -e --arg begin "$begin" "$made"' | length > 0 and all(
-    .metadata.creationTimestamp >= $begin and any(.status.conditions[]?; .type == "Ready" and .status == "True"))'
+until kubectl get lease -n kube-node-lease -o json | jq -e --arg begin "$BEGIN" '.items | all(.spec.renewTime > $begin)' &&
+  kubectl get pod -A -o json | jq -e --arg begin "$BEGIN" '.items | length > 0 and all(
+    .status.containerStatuses | length > 0 and all(.ready and .state.running.startedAt >= $begin))'
 do sleep 0.5; done >/dev/null 2>&1
 """
 
@@ -77,16 +72,20 @@ def on_every_node(host: "Host", script: str) -> None:
 def save(host: "Host") -> None:
     """Remembers a new cluster, on its own nodes. It stops for that, because etcd must not write in the meantime."""
     on_every_node(host, SAVE)
-    on_every_node(host, "systemctl start kubelet")
-    host.do(WAIT, timeout=PATIENCE)
+    if not go_on(host):
+        raise Problem(f"The cluster {host.name} was stopped to save its state, and did not start again.")
 
 
 def restore(host: "Host") -> bool:
     """Returns whether the cluster runs again. If not, only a new one helps."""
-    begin = time.monotonic()
     on_every_node(host, UNPACK)
+    return go_on(host)
+
+
+def go_on(host: "Host") -> bool:
+    begin = f"{datetime.now(UTC):%FT%TZ}"
     on_every_node(host, "systemctl start kubelet")
-    return host.run(WAIT, timeout=PATIENCE - int(time.monotonic() - begin)).code == 0
+    return host.run(WAIT, timeout=PATIENCE, env={"BEGIN": begin}).code == 0
 
 
 # base writes its key into /etc/ssh when an exam starts
