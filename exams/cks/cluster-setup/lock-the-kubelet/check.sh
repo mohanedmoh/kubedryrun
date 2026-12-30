@@ -2,15 +2,15 @@ kubelet=$(kubectl get node -l '!node-role.kubernetes.io/control-plane' -o jsonpa
 asked() { curl -sk --max-time 3 -o /dev/null -w '%{http_code}\n' "$@" "https://$kubelet:10250/pods"; }
 strangers() { prints '^401$' asked; }
 others_need_a_right() {
-  strangers
   # The default account of a namespace has a login, but no rights
   prints '^403$' asked --header "Authorization: Bearer $(kubectl create token default)"
 }
 port_is_closed() {
-  strangers
+  prints '^(200|401|403)$' asked  # the kubelet runs
   must_fail curl -s --max-time 2 "http://$kubelet:10255/pods"
 }
 still_works() {
+  strangers
   others_need_a_right
   kubectl wait node --all --for=condition=Ready --timeout=2s
   prints '^All quiet$' kubectl logs sentry --tail=1
