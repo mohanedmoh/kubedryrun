@@ -1,0 +1,6 @@
+title: Run the programs of strangers with another runtime
+skills: [isolation]
+namespace: laboratory
+minutes: 6
+docs:
+- https://kubernetes.io/docs/concepts/containers/runtime-class/

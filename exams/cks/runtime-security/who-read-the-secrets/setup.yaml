@@ -1,0 +1,99 @@
+apiVersion: v1
+kind: Secret
+metadata:
+  name: safe
+stringData:
+  number: 37-12-88
+---
+apiVersion: v1
+kind: Secret
+metadata:
+  name: menu
+stringData:
+  monday: soup
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: alarm
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: reader
+rules:
+- apiGroups: [""]
+  resources: [secrets]
+  verbs: [get, list]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: porter
+rules:
+- apiGroups: [""]
+  resources: [pods]
+  verbs: [get, list]
+- apiGroups: [rbac.authorization.k8s.io]
+  resources: [roles]
+  verbs: [bind]
+- apiGroups: [rbac.authorization.k8s.io]
+  resources: [rolebindings]
+  verbs: [list, create]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: porters
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: porter
+subjects:
+- apiGroup: rbac.authorization.k8s.io
+  kind: User
+  name: olga
+- apiGroup: rbac.authorization.k8s.io
+  kind: User
+  name: victor
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: keepers
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: reader
+subjects:
+- apiGroup: rbac.authorization.k8s.io
+  kind: User
+  name: mia
+- kind: ServiceAccount
+  name: alarm
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: visitors
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: reader
+subjects:
+- apiGroup: rbac.authorization.k8s.io
+  kind: User
+  name: tom
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: system-health
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: reader
+subjects:
+- apiGroup: rbac.authorization.k8s.io
+  kind: User
+  name: olga

@@ -1,0 +1,7 @@
+title: Save the evidence, then stop the program
+skills: [behaviour]
+namespace: workshop
+minutes: 8
+docs:
+- https://kubernetes.io/docs/tasks/debug/debug-application/get-shell-running-container/
+- https://kubernetes.io/docs/tasks/debug/debug-cluster/crictl/

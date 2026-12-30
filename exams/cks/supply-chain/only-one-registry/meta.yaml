@@ -1,0 +1,7 @@
+title: Accept images from one registry only
+skills: [trusted-artifacts]
+namespace: shipyard
+minutes: 10
+docs:
+- https://kubernetes.io/docs/reference/access-authn-authz/validating-admission-policy/
+- https://kubernetes.io/docs/reference/using-api/cel/

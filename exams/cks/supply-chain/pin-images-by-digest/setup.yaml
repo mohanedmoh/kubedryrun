@@ -1,0 +1,28 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: seal
+spec:
+  selector:
+    matchLabels:
+      app: seal
+  template:
+    metadata:
+      labels:
+        app: seal
+    spec:
+      terminationGracePeriodSeconds: 1
+      initContainers:
+      - name: warm-up
+        image: busybox:1.37
+        command: ["true"]
+      containers:
+      - name: web
+        image: nginx:1.29-alpine
+        readinessProbe:
+          httpGet:
+            port: 80
+          periodSeconds: 1
+      - name: stamp
+        image: busybox:1.37
+        command: [sleep, infinity]

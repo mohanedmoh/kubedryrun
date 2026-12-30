@@ -1,0 +1,6 @@
+title: Find a package with a list of what is in an image
+skills: [know-the-supply-chain]
+namespace: refinery
+minutes: 9
+docs:
+- https://kubernetes-sigs.github.io/bom/cli-reference/bom_generate/

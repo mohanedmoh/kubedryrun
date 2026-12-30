@@ -1,0 +1,7 @@
+title: Stop the workloads that could reach the host
+skills: [threats]
+namespace: dockyard
+minutes: 7
+docs:
+- https://kubernetes.io/docs/concepts/security/pod-security-standards/
+- https://kubernetes.io/docs/tasks/configure-pod-container/security-context/

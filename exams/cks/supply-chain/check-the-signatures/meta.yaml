@@ -1,0 +1,6 @@
+title: Apply only what the build has signed
+skills: [trusted-artifacts]
+namespace: courthouse
+minutes: 8
+docs:
+- https://kubernetes.io/docs/concepts/security/cloud-native-security/
