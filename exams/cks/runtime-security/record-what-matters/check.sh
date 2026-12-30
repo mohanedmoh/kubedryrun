@@ -30,7 +30,8 @@ nothing_else() {
 }
 limits() {
   local setting
-  secrets_and_configmaps
+  # One that cannot start shows its flags for a moment too
+  kubectl get --raw=/readyz
   for setting in maxage=7 maxbackup=2 maxsize=50; do
     pgrep -f "^kube-apiserver .*--audit-log-$setting( |\$)" || { echo "The API server does not run with --audit-log-$setting"; return 1; }
   done
