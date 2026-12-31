@@ -11,6 +11,8 @@ route_belongs_to_it() {
 # As long as the Ingress is there, nobody knows which of the two answers
 pages_open_without_the_ingress() {
   must_fail kubectl get ingress planetarium
+  # Traefik may answer with a deleted Ingress for two more seconds. These five requests take four
+  curl -s -o /dev/null --max-time 2 --rate 1/s 'http://planetarium.localhost?[1-5]'
   prints 'rings of Saturn' curl -s --max-time 2 http://planetarium.localhost
   prints 'Seats in row 7' curl -s --max-time 2 http://planetarium.localhost/tickets
 }
