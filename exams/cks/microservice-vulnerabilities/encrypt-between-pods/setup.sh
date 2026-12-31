@@ -1,5 +1,7 @@
 # Istio adds the sidecar only to Pods that are created after the label
 kubectl label namespace piazza istio-injection=enabled
+# Istio is ready a moment before the API server can reach it, and until then no Pod can be created here
+until kubectl run probe --image=busybox:1.37 --dry-run=server 2> /dev/null; do sleep 0.5; done
 kubectl apply -f - <<'YAML'
 apiVersion: v1
 kind: Namespace

@@ -99,6 +99,13 @@ def test_everything_a_scenario_leaves_behind_is_removed(exam, clean, no_rebuild)
     assert clean.do("kubectl get nodes -o name", user="candidate").startswith("node/")
 
 
+def test_a_container_that_hangs_while_it_starts_does_not_hold_up_a_reset(clean, no_rebuild):
+    freeze = "until p=$(pgrep -of '^runc init') && kill -STOP $p && pgrep -f '^runc init'; do :; done"
+    clean.do(f"kubectl create namespace zoo; ({freeze}) & kubectl run cage --image=busybox:1.37; wait", namespace="zoo")
+    assert "runc init" in clean.do("ps -eo stat,args | grep '^T'")
+    assert reset.clear_host(clean) == []
+
+
 def test_a_reset_only_stops_programs_of_the_learner(clean):
     """The learner has the user ID 1000 on the node, and containers often use the same one."""
     metrics = "kubectl -n kube-system get pod -l k8s-app=metrics-server -o jsonpath='{..restartCount}'"

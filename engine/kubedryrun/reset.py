@@ -29,6 +29,10 @@ while [ $SECONDS -lt 20 ]; do
     | select(.deletionTimestamp or (.namespace | IN($ARGS.positional[]))) | .uid' --args "$@")
   [ -n "$stopping" ] || break
   for uid in $stopping; do crictl ps -q --label "io.kubernetes.pod.uid=$uid"; done | xargs -r crictl stop --timeout 0
+  # A container that hangs while it starts is not in that list, and Kubernetes would wait minutes for it
+  for process in $(pgrep -f '^runc init'); do
+    for uid in $stopping; do grep -qsE "pod($uid|${uid//-/_})" /proc/$process/cgroup && kill -KILL $process; done
+  done
   sleep 0.2
 done
 [ $# = 0 ] || kubectl delete namespace "$@" --wait=false

@@ -72,6 +72,21 @@ def test_whatever_is_broken_it_is_put_back(exam, own, damage):
         for i in $(seq 5); do kubectl exec deployment/web -- wget -qO- -T2 http://web/passwd && exit; done; exit 1""", timeout=90)
 
 
+def test_a_busy_machine_may_take_its_time_to_stop_the_containers(own):
+    begins = "pgrep -fx 'crictl( --timeout [0-9]+s)? stop .*'"
+    freeze = f"until {begins}; do :; done; pkill -STOP -x containerd-shim; sleep 4; pkill -CONT -x containerd-shim"
+    own.do(f"set -eo pipefail; ({freeze}) & {state.STOP}")
+    assert state.restore(own)
+
+
+def test_the_logs_of_earlier_pods_are_gone(own):
+    for node in own.nodes:
+        own.do("tee -a /var/log/pods/*/*/*.log <<< 'from the first try'", node=node)
+    assert state.restore(own)
+    for node in own.nodes:
+        assert own.run("grep -rs 'from the first try' /var/log/pods /var/log/containers", node=node).out == ""
+
+
 def test_a_service_that_is_new_is_stopped(own):
     """Also one whose files somebody has deleted, because its program goes on without them."""
     own.do("""

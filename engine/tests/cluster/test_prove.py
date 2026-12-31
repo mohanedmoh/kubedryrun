@@ -86,6 +86,14 @@ def test_a_change_to_the_cluster_itself_is_rejected(host, steps):
         host.do("kubectl label node --all kettle-")
 
 
+def test_a_cluster_that_cannot_be_cleaned_between_two_answers_ends_the_proof(steps, monkeypatch):
+    monkeypatch.setattr(proving, "clear_host", lambda host: ["new Namespace kettle"])
+    assert steps(BOIL)[1:] == [
+        (True, "solution.sh", "4 of 4 points"),
+        (False, "cluster is clean again", "new Namespace kettle"),
+    ]
+
+
 def test_a_stopped_api_server_gives_no_score(host, demo):
     boil = demo("boil-water")
     assert reset.clear_host(host) == []

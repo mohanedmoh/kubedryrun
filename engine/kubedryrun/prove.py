@@ -32,7 +32,11 @@ def prove(exam: Exam, host: Host, scenario: Scenario) -> Iterator[Step]:
     answers = [*scenario.solutions, *scenario.wrong]
     for file in answers:
         if file is not answers[0]:
-            reset_host(exam, host) if own else clear_host(host)
+            if own:
+                reset_host(exam, host)
+            elif left := clear_host(host):
+                yield Step(False, "cluster is clean again", ", ".join(left))
+                return  # the next run gets a new cluster
             start(host, scenario)
         limit = 300 if own else 120
         done = host.run(f"set -e\n{file.read_text()}", user="candidate", timeout=limit)

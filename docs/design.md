@@ -145,7 +145,7 @@ The state is a tar archive on each node, with `/etc`, `/var/lib/etcd` and `/var/
 
 Programs are not in the archive, because they are big and hardly any task replaces them. The one about an upgrade does, so it keeps the old ones in `/var/lib/kubedryrun/bin`, and the engine puts back what it finds there. That upgrade goes from one patch version to the next: it has the same steps as a bigger one, and needs no second node image.
 
-A cluster from a saved state believes that all its Pods are ready, because etcd says so. The engine only trusts what is newer: a sign of life from every node, and a new start of every container.
+A cluster from a saved state believes that all its Pods are ready, because etcd says so. The engine only trusts what is newer: a sign of life from every node, and a new start of every container. The logs of the earlier Pods are removed. Otherwise a second try would find the errors of the first one in them.
 
 Only the machine must be there for a grade. If the API server is down, the checks that need it fail, because that can be the very thing that the learner should have repaired.
 
@@ -201,7 +201,7 @@ An exam needs a higher inotify limit than many Linux systems allow. The default 
 
 ### Resets
 
-A reset stops the workloads first and deletes the namespace after that. Deleting the namespace straight away took 49 seconds, because Kubernetes gives every Pod 30 seconds to stop. Volumes that the cluster made for a claim are left to the cluster: when a reset deleted them itself, their folders stayed behind.
+A reset stops the workloads first and deletes the namespace after that. Deleting the namespace straight away took 49 seconds, because Kubernetes gives every Pod 30 seconds to stop. A container that hangs while it starts would even hold it up for minutes, so the reset ends such a program itself. Volumes that the cluster made for a claim are left to the cluster: when a reset deleted them itself, their folders stayed behind.
 
 The learner is the user 1000 on the node, and so are many programs in Pods. An early version of the reset stopped all processes of that user, and metrics-server with them. Now it only looks at the processes of the node itself.
 
