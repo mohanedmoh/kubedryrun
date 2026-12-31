@@ -5,7 +5,7 @@ networking:
   apiServerPort: -1 # nobody connects from outside, so Docker may pick any free port
 kubeadmConfigPatches:
 - |
-  # 110 is the default, and all questions of an exam at once come close to that
+  # 110 is the default, and all questions of an exam at once need more than that
   kind: KubeletConfiguration
   maxPods: 200
 nodes:
