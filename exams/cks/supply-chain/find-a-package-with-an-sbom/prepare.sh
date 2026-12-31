@@ -16,17 +16,18 @@ install -m 755 bom /usr/local/bin/bom
 # So every file is an image with a single layer, in the format of "docker save"
 while read -r name image; do
   [ -f "$name.tar" ] && continue
-  rm -rf work
-  mkdir -p work/root
-  ctr --namespace k8s.io images mount "docker.io/library/$image" work/root > /dev/null
-  tar -C work/root -cf work/layer.tar .
-  ctr --namespace k8s.io images unmount --rm work/root > /dev/null
-  jq -n --arg machine "$machine" --arg sum "sha256:$(sha256sum < work/layer.tar | cut -d ' ' -f 1)" \
-    '{architecture: $machine, os: "linux", config: {}, rootfs: {type: "layers", diff_ids: [$sum]}}' > work/config.json
-  jq -n --arg image "$image" '[{Config: "config.json", RepoTags: [$image], Layers: ["layer.tar"]}]' > work/manifest.json
-  tar -C work -cf new.tar manifest.json config.json layer.tar
+  # Never the same folder twice, because containerd still knows a mount for a while after "unmount"
+  work=$(mktemp -d -p .)
+  mkdir "$work/root"
+  ctr --namespace k8s.io images mount "docker.io/library/$image" "$work/root" > /dev/null
+  tar -C "$work/root" -cf "$work/layer.tar" .
+  ctr --namespace k8s.io images unmount --rm "$work/root" > /dev/null
+  jq -n --arg machine "$machine" --arg sum "sha256:$(sha256sum < "$work/layer.tar" | cut -d ' ' -f 1)" \
+    '{architecture: $machine, os: "linux", config: {}, rootfs: {type: "layers", diff_ids: [$sum]}}' > "$work/config.json"
+  jq -n --arg image "$image" '[{Config: "config.json", RepoTags: [$image], Layers: ["layer.tar"]}]' > "$work/manifest.json"
+  tar -C "$work" -cf new.tar manifest.json config.json layer.tar
   mv new.tar "$name.tar"
-  rm -r work
+  rm -r "$work"
 done <<'LIST'
 front nginx:1.29-alpine
 manual httpd:2.4-alpine

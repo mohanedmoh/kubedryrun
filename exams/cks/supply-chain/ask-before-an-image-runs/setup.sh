@@ -47,3 +47,5 @@ spec:
           secretName: inspector
 YAML
 kubectl rollout status deployment inspector --timeout=90s
+# The Service leads there a moment later
+until curl -s --max-time 2 --cacert $folder/ca.crt https://10.96.77.77/ > /dev/null; do sleep 1; done

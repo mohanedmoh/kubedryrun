@@ -15,5 +15,6 @@ ssh worker sudo falco --validate /etc/falco/falco_rules.yaml --validate /etc/fal
 ssh worker sudo systemctl restart falco
 
 until ssh worker curl -fsS http://localhost:8765/healthz; do sleep 1; done
-kubectl -n palace exec throne -- sh -c 'echo hello'
-ssh worker sudo tail -1 /var/log/falco/events.json
+# Falco answers a moment before it watches, so this opens a shell until one of them raises the alert
+until kubectl -n palace exec throne -- sh -c 'echo hello' &&
+  ssh worker "sudo grep 'Shell in the palace' /var/log/falco/events.json"; do sleep 1; done

@@ -1,22 +1,22 @@
-# All alerts of the rule so far, one per line
-alerts() {
-  ssh worker sudo cat /var/log/falco/events.json | jq -c 'select(.rule == "Shell in the palace")'
+now() { date -u +%FT%T.%NZ; }
+# The first alert of the rule after this moment. An alert has the time of the shell, however late Falco writes it
+alert_since() { # <time>
+  ssh worker sudo cat /var/log/falco/events.json |
+    jq -sc --arg since "$1" 'map(select(.rule == "Shell in the palace" and .time > $since))[0] // empty'
 }
-number_of_alerts() { alerts | wc -l; }
 # Every shell of the checks prints a number of its own
 shell_in() {
   mark=$1-$RANDOM$RANDOM
   kubectl exec -n "$1" "$2" -- sh -c "echo $mark"
 }
-# Sets "alert" to the first alert after a new shell in the palace, and "each" to the number of its alerts
+# Sets "alert" to the alert after a new shell in the palace. On a busy machine, Falco needs a few seconds for it
 raises_an_alert() {
-  local before new
-  before=$(number_of_alerts)
+  local since end=$((SECONDS + 4))
+  since=$(now)
   shell_in palace throne
-  new=$(alerts | tail -n "+$((before + 1))")
-  [ -n "$new" ] || { echo "No alert after a shell in the Pod throne"; return 1; }
-  alert=$(head -1 <<< "$new")
-  each=$(wc -l <<< "$new")
+  until alert=$(alert_since "$since") && [ -n "$alert" ]; do
+    ((SECONDS < end)) || { echo "No alert after a shell in the Pod throne"; return 1; }
+  done
 }
 is_critical() {
   raises_an_alert
@@ -27,13 +27,13 @@ says_who_and_what() {
   prints 'throne' jq -r .output <<< "$alert"
   prints "sh -c echo $mark" jq -r .output <<< "$alert"
 }
-# A shell in the palace follows, because its alert comes only after everything before it has been written too
+# A shell in the palace follows: Falco writes its alert after all earlier ones, and here it has to be the first
 raises_none() { # <who> <command...>
-  local before
-  before=$(number_of_alerts)
+  local start
+  start=$(now)
   "${@:2}"
   raises_an_alert
-  [ "$(number_of_alerts)" = "$((before + each))" ] || { echo "$1 raises the alert too"; return 1; }
+  [ "$(alert_since "$start")" = "$alert" ] || { echo "$1 raises the alert too"; return 1; }
 }
 only_shells_and_only_there() {
   raises_none "A shell in the namespace palace-yard" shell_in palace-yard stable
