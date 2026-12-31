@@ -201,7 +201,7 @@ An exam needs a higher inotify limit than many Linux systems allow. The default 
 
 ### Resets
 
-A reset stops the workloads first and deletes the namespace after that. Deleting the namespace straight away took 49 seconds, because Kubernetes gives every Pod 30 seconds to stop. Volumes that the cluster made for a claim are left to the cluster: when a reset deleted them itself, their folders stayed behind.
+A reset stops the workloads first and deletes the namespace after that. Deleting the namespace straight away took 49 seconds, because Kubernetes gives every Pod 30 seconds to stop. A container that hangs while it starts would even hold it up for minutes, so the reset ends such a program itself. Volumes that the cluster made for a claim are left to the cluster: when a reset deleted them itself, their folders stayed behind.
 
 The learner is the user 1000 on the node, and so are many programs in Pods. An early version of the reset stopped all processes of that user, and metrics-server with them. Now it only looks at the processes of the node itself.
 
