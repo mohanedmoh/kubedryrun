@@ -18,7 +18,13 @@ spec:
       containers:
       - name: dogs
         image: busybox:1.37
-        command: [sh, -c, mkdir /www && echo woof > /www/index.html && exec httpd -f -p 80 -h /www]
+        command: [sh, -c, "[ -s /www/index.html ] || echo woof > /www/index.html; exec httpd -f -p 80 -h /www"]
+        volumeMounts:
+        - name: www
+          mountPath: /www
+      volumes:
+      - name: www
+        emptyDir: {}
 ---
 apiVersion: v1
 kind: Service

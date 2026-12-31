@@ -1,6 +1,7 @@
 old_tariff() { prints '^\s*(TARIFF=)?night-2\.40\s*$' cat /opt/course/taxi/old-tariff.txt; } # lint: not in the question
 new_tariff() {
-  prints '^winter-2\.75$' kubectl exec deployment/meter -- printenv TARIFF # lint: not in the question
+  ready deployment/meter
+  prints '^winter-2\.75$' kubectl exec deployment/meter -- wget -qO- -T2 127.0.0.1:8080 # lint: not in the question
   field configmap/rates '{.data.TARIFF}' winter-2.75
   prints '"rates"' kubectl get deployment meter -o jsonpath='{.spec.template.spec.containers[0]}'
 }

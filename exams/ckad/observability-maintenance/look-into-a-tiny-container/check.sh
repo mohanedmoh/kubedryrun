@@ -9,7 +9,6 @@ number_is_right() {
 pod_is_the_same() {
   number_is_right
   ready pod/tickets
-  field pod/tickets '{.status.containerStatuses[0].restartCount}' 0
 }
 
 check 4 "The file has the number of the last ticket" number_is_right

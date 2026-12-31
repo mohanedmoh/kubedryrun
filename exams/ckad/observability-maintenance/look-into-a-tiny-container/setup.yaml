@@ -7,7 +7,7 @@ spec:
   initContainers:
   - name: first-ticket
     image: busybox:1.37
-    command: [sh, -c, "echo $((RANDOM + 10000)) > /data/ticket"]
+    command: [sh, -c, "[ -s /data/ticket ] || echo $((RANDOM + 10000)) > /data/ticket"]
     volumeMounts:
     - name: data
       mountPath: /data
