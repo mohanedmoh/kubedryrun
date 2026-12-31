@@ -28,8 +28,10 @@ STOP = """
 systemctl stop kubelet
 systemctl restart containerd
 until crictl info >/dev/null 2>&1; do sleep 0.2; done
-crictl ps -q | xargs -r crictl stop --timeout 0 >/dev/null
-crictl pods -q | xargs -r crictl rmp -f >/dev/null
+# Both crictl and containerd give up after two seconds, which is too short while several clusters start
+patiently() { for _ in 1 2 3 4 5; do "$@" && return; sleep 1; done; return 1; }
+patiently sh -c 'crictl ps -q | xargs -r crictl --timeout 30s stop --timeout 0 >/dev/null'
+patiently sh -c 'crictl pods -q | xargs -r crictl --timeout 30s rmp -f >/dev/null'
 """
 
 SAVE = f"""
