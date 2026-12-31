@@ -1,0 +1,37 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: monkeys
+spec:
+  selector:
+    matchLabels:
+      app: monkeys
+  template:
+    metadata:
+      labels:
+        app: monkeys
+    spec:
+      terminationGracePeriodSeconds: 1
+      containers:
+      - name: monkeys
+        image: busybox:1.37
+        command: [sleep, infinity]
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: keeper
+spec:
+  selector:
+    matchLabels:
+      app: keeper
+  template:
+    metadata:
+      labels:
+        app: keeper
+    spec:
+      terminationGracePeriodSeconds: 1
+      containers:
+      - name: keeper
+        image: busybox:1.37
+        command: [sleep, infinity]

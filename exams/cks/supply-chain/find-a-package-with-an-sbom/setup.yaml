@@ -1,0 +1,53 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: front
+spec:
+  selector:
+    matchLabels:
+      app: front
+  template:
+    metadata:
+      labels:
+        app: front
+    spec:
+      terminationGracePeriodSeconds: 1
+      containers:
+      - name: front
+        image: nginx:1.29-alpine
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: manual
+spec:
+  selector:
+    matchLabels:
+      app: manual
+  template:
+    metadata:
+      labels:
+        app: manual
+    spec:
+      terminationGracePeriodSeconds: 1
+      containers:
+      - name: manual
+        image: httpd:2.4-alpine
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: store
+spec:
+  selector:
+    matchLabels:
+      app: store
+  template:
+    metadata:
+      labels:
+        app: store
+    spec:
+      terminationGracePeriodSeconds: 1
+      containers:
+      - name: store
+        image: redis:8-alpine

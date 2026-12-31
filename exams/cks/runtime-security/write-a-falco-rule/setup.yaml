@@ -1,0 +1,27 @@
+apiVersion: v1
+kind: Pod
+metadata:
+  name: throne
+spec:
+  terminationGracePeriodSeconds: 1
+  containers:
+  - name: throne
+    image: busybox:1.37
+    command: [sleep, infinity]
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: palace-yard
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: stable
+  namespace: palace-yard
+spec:
+  terminationGracePeriodSeconds: 1
+  containers:
+  - name: stable
+    image: busybox:1.37
+    command: [sleep, infinity]

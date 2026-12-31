@@ -1,0 +1,8 @@
+title: Leave out of an image what the program does not need
+skills: [small-images]
+namespace: icehouse
+minutes: 9
+docs:
+- https://kubernetes.io/docs/concepts/containers/images/
+- https://kubernetes.io/docs/concepts/security/secrets-good-practices/
+based_on: [https://github.com/rnjsxodyd90/CKS-prep]

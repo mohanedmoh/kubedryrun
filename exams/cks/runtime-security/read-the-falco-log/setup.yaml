@@ -1,0 +1,78 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: blackjack
+spec:
+  selector:
+    matchLabels:
+      game: blackjack
+  template:
+    metadata:
+      labels:
+        game: blackjack
+    spec:
+      terminationGracePeriodSeconds: 1
+      containers:
+      - name: table
+        image: busybox:1.37
+        command: [sh, -c, "echo blackjack > /srv/index.html; exec httpd -f -h /srv"]
+        workingDir: /srv
+        readinessProbe:
+          httpGet:
+            port: 80
+          periodSeconds: 1
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: blackjack
+spec:
+  selector:
+    game: blackjack
+  ports:
+  - port: 80
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: roulette
+spec:
+  selector:
+    matchLabels:
+      game: roulette
+  template:
+    metadata:
+      labels:
+        game: roulette
+    spec:
+      terminationGracePeriodSeconds: 1
+      containers:
+      - name: table
+        image: busybox:1.37
+        command: [sh, -c, "echo roulette > /srv/index.html; exec httpd -f -h /srv"]
+        workingDir: /srv
+        readinessProbe:
+          httpGet:
+            port: 80
+          periodSeconds: 1
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: roulette
+spec:
+  selector:
+    game: roulette
+  ports:
+  - port: 80
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: guest
+spec:
+  terminationGracePeriodSeconds: 1
+  containers:
+  - name: guest
+    image: busybox:1.37
+    command: [sleep, infinity]

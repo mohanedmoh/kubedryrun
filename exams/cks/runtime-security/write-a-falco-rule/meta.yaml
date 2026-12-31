@@ -1,0 +1,11 @@
+title: Let Falco report every shell in a namespace
+skills: [behaviour]
+namespace: palace
+minutes: 10
+own_cluster: true
+docs:
+- https://falco.org/docs/concepts/rules/basic-elements/
+- https://falco.org/docs/reference/rules/supported-fields/
+based_on:
+- https://github.com/stephrobert/kubernetes-dsoxlab-training
+- https://github.com/D00D33/cks-practice-exam

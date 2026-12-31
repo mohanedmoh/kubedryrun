@@ -1,0 +1,49 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: planks
+  namespace: scaffold
+spec:
+  selector:
+    matchLabels:
+      app: planks
+  template:
+    metadata:
+      labels:
+        app: planks
+    spec:
+      terminationGracePeriodSeconds: 1
+      hostPID: true
+      containers:
+      - name: web
+        image: busybox:1.37
+        command: [sh, -c, "echo 12 planks > /var/www/index.html; exec httpd -f -p 8080 -h /var/www"]
+        ports:
+        - containerPort: 8080
+        readinessProbe:
+          httpGet:
+            port: 8080
+          periodSeconds: 1
+        resources:
+          requests:
+            memory: 16Mi
+        securityContext:
+          privileged: true
+        volumeMounts:
+        - name: settings
+          mountPath: /etc/host
+      volumes:
+      - name: settings
+        hostPath:
+          path: /etc
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: planks
+  namespace: scaffold
+spec:
+  selector:
+    app: planks
+  ports:
+  - port: 8080

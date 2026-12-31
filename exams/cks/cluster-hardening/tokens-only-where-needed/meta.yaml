@@ -1,0 +1,10 @@
+title: Give a token only to those who need one
+skills: [service-accounts]
+namespace: letterbox
+minutes: 9
+docs:
+- https://kubernetes.io/docs/tasks/configure-pod-container/configure-service-account/
+- https://kubernetes.io/docs/concepts/storage/projected-volumes/#serviceaccounttoken
+based_on:
+- https://github.com/D00D33/cks-practice-exam
+- https://github.com/rnjsxodyd90/CKS-prep

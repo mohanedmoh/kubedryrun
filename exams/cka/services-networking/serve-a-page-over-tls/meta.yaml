@@ -1,6 +1,6 @@
 title: Serve a page over HTTPS
 skills: [ingress]
-also: {ckad: [ingress]}
+also: {ckad: [ingress], cks: [ingress-tls]}
 namespace: courthouse
 minutes: 5
 docs:

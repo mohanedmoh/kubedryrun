@@ -1,0 +1,10 @@
+title: Make containers that nobody can change
+skills: [immutable-containers]
+namespace: smithy
+minutes: 8
+docs:
+- https://kubernetes.io/docs/tasks/configure-pod-container/security-context/
+- https://kubernetes.io/docs/concepts/storage/volumes/
+based_on:
+- https://github.com/rnjsxodyd90/CKS-prep
+- https://github.com/stephrobert/kubernetes-dsoxlab-training

@@ -1,6 +1,6 @@
 title: Let an application read Pods, and nothing else
 skills: [service-accounts, access-control]
-also: {cka: [rbac]}
+also: {cka: [rbac], cks: [service-accounts, least-rights]}
 namespace: airport
 minutes: 8
 docs:

@@ -1,6 +1,6 @@
 # Design
 
-kubedryrun has practice exams for the CKAD and the CKA that anyone can extend. One rule shapes everything else:
+kubedryrun has practice exams for the CKAD, the CKA and the CKS that anyone can extend. One rule shapes everything else:
 
 > A scenario is only merged when its checks fail on an untouched cluster and pass after its solution, on the Kubernetes version the real exam uses.
 
@@ -8,7 +8,7 @@ kubedryrun has practice exams for the CKAD and the CKA that anyone can extend. O
 
 **For learners**
 - Docker is the only thing to install. One command starts everything.
-- It works like the real exam: 2 hours, 16 tasks spread by the official weights, `ssh` to a named host for each task, 66% to pass.
+- It works like the real exam: 2 hours, 16 tasks spread by the official weights, `ssh` to a named host for each task, 66% to pass (67% in the CKS).
 - The report gives the reason for every lost point, and shows the tested solution.
 - Results are remembered. Any scenario can be repeated, and one task can be reset without touching the others.
 
@@ -111,7 +111,7 @@ Adding up plain points would be simpler, but it can pass a weak candidate. In on
 
 - The number of tasks per domain follows the official weights: 3/3/3/4/3 for 16 CKAD tasks.
 - Inside a domain, what was never tried comes first, then what was tried longest ago. Wrong answers do not come first, because the last report has just shown their solution.
-- Every scenario belongs to one exam, one domain and at least one official skill. With `also` in its `meta.yaml` it counts for other exams too, because the CKA and the CKAD share a good part of their curriculum. It is still one scenario with one result: what you solved for the CKAD is not new in the CKA.
+- Every scenario belongs to one exam, one domain and at least one official skill. With `also` in its `meta.yaml` it counts for other exams too, because the three exams share a part of their curriculum. It is still one scenario with one result: what you solved for the CKAD is not new in the CKA.
 - `exam --seed <number>` ignores your results and gives the same tasks each time, as long as the scenarios are the same.
 - With fewer scenarios than tasks, the exam is shorter and has less time, in the same proportion.
 
@@ -151,16 +151,24 @@ Only the machine must be there for a grade. If the API server is down, the check
 
 Resetting such a task puts back its whole cluster, and the clock stops for that time.
 
-## Room for the CKS
+## The CKS
 
-All three exams share the same setup: 2 hours, 15 to 20 tasks, `ssh` to a host per task. Exams and cluster layouts are folders. Scripts run on the host itself and do not need the Kubernetes API, so checks can read files and services even when a cluster is broken.
+All three exams share the same setup: 2 hours, 15 to 20 tasks, `ssh` to a host per task. The CKS needed no new kind of host. Its tasks about the API server, the kubelet, etcd or a whole node get a cluster of their own, as in the CKA.
 
-| For | What it still needs | Known so far |
-|---|---|---|
-| CKS | Audit log, encryption of Secrets, admission webhooks | Changes to API server files, so a cluster of its own |
-| CKS | Cilium, Istio, Falco | All three have official pages for kind. Falco's page says it does not work with Docker on macOS |
-| CKS | gVisor | Its docs only cover minikube, so try it on kind first |
-| CKS | AppArmor | Not supported by kind. Needs a small virtual machine as host, or is left out |
+What it does need is tools: kube-bench, bom, KubeLinter, Falco, gVisor and Istio. The images do not have them, because everybody would have to download them. A question that needs one gets it in its `prepare.sh`, with a fixed version and checksum, and the host keeps it for the next time.
+
+Falco loads small programs into the Linux kernel, and there is only one kernel for all containers. They see the processes of the whole machine, and they are gone as soon as Falco stops. Putting back the cluster stops it.
+
+### What the CKS leaves out
+
+| Topic | Why |
+|---|---|
+| AppArmor | Its profiles are loaded into the kernel of your own machine, and Docker Desktop has no AppArmor. Seccomp profiles only belong to a Pod, so there is a question about them |
+| Cilium | It needs a cluster with another network. Istio takes care of encryption between Pods |
+| Scans for known vulnerabilities, for example with Trivy | Their database changes every day, and the right answer with it |
+| Cosign | It needs a registry or a public log. The question about signatures uses openssl |
+| Kubesec | It downloads a schema from the internet for every check. KubeLinter does not |
+| Firewalls on a node | Putting back a cluster restores files, and firewall rules are not files |
 
 ## Measured
 
@@ -180,6 +188,9 @@ On a Linux machine with 8 CPUs and 10 GB of RAM, with kind v0.33.0 and Kubernete
 | CKA exam with 16 tasks and four clusters | Ready after eight and a half minutes with new clusters, under two minutes with existing ones. Graded in 11 to 31 seconds |
 | Memory during that exam | 4.5 GB for the clusters, the page and the terminal |
 | The same exam after all containers were stopped | Goes on after 80 seconds |
+| CKS exam with 16 tasks and four clusters | Ready after four and a half minutes when only the shared cluster existed, and after about three with all four. Graded in 23 to 38 seconds |
+| Memory during that exam | 4.8 GB for the clusters, the page and the terminal |
+| Disk for that exam | 9.5 GB, with the node image |
 | 50 CKAD questions on one cluster at once | 117 Pods and 2.7 GB of memory. All solutions together get all points, also after a restart |
 | 51 CKA questions on one cluster at once | 109 Pods and 2.8 GB of memory. All solutions together get all points |
 | Idle cluster | No change to its 307 objects in five minutes |
@@ -209,7 +220,7 @@ Files are copied into the image without their permissions. Otherwise the permiss
 | kind for the clusters | It uses kubeadm, so it has the files and services that CKA and CKS tasks are about |
 | The cluster's node is also the machine you `ssh` into | One container per cluster, and Pod and Service IPs are reachable as on a real node |
 | Traefik for Ingress, answering to class `nginx` | ingress-nginx was retired in March 2026. Traefik supports its common annotations |
-| The Gateway API is in every cluster, although only the CKA asks for it | One cluster layout for both exams. It costs 36 MB of memory |
+| The Gateway API is in every cluster, although only the CKA asks for it | One cluster layout for all exams. It costs 36 MB of memory |
 | The engine is Python, inside a container | Nobody has to install Python or `kubectl` |
 | Ready-made images are downloaded by digest, from `images.lock` | The engine controls Docker, so the name of an image in a registry is not enough to trust it |
 | Bash for checks | It is what candidates and cluster administrators already read |

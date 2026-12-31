@@ -1,0 +1,11 @@
+title: Record who does what with the API server
+skills: [audit-logs]
+namespace: chancery
+minutes: 13
+own_cluster: true
+docs:
+- https://kubernetes.io/docs/tasks/debug/debug-cluster/audit/
+- https://kubernetes.io/docs/reference/config-api/apiserver-audit.v1/
+based_on:
+- https://github.com/rnjsxodyd90/CKS-prep
+- https://github.com/DevOpsDerek/kubestronaut

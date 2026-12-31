@@ -1,0 +1,10 @@
+title: Find out who read a Secret
+skills: [attacks]
+namespace: strongroom
+minutes: 10
+docs:
+- https://kubernetes.io/docs/tasks/debug/debug-cluster/audit/
+- https://kubernetes.io/docs/reference/access-authn-authz/rbac/
+based_on:
+- https://github.com/rnjsxodyd90/CKS-prep
+- https://github.com/DevOpsDerek/kubestronaut

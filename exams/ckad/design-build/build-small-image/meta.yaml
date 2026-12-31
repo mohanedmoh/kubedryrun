@@ -1,5 +1,6 @@
 title: Build an image and hand it over as a file
 skills: [images]
+also: {cks: [small-images]}
 namespace: brewery
 minutes: 8
 docs:

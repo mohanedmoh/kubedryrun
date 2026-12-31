@@ -1,0 +1,10 @@
+title: Forbid two system calls to a container
+skills: [kernel-hardening]
+namespace: armoury
+minutes: 9
+docs:
+- https://kubernetes.io/docs/tutorials/security/seccomp/
+- https://kubernetes.io/docs/tasks/configure-pod-container/security-context/#set-the-seccomp-profile-for-a-container
+based_on:
+- https://github.com/rnjsxodyd90/CKS-prep
+- https://github.com/DevOpsDerek/kubestronaut

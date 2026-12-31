@@ -1,5 +1,6 @@
 title: Run a Pod with as few rights as possible
 skills: [security-contexts]
+also: {cks: [pod-security-standards, immutable-containers]}
 namespace: vault
 minutes: 7
 docs: [https://kubernetes.io/docs/tasks/configure-pod-container/security-context/]

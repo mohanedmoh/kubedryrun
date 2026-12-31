@@ -1,0 +1,162 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: anchor
+spec:
+  selector:
+    matchLabels:
+      app: anchor
+  template:
+    metadata:
+      labels:
+        app: anchor
+    spec:
+      terminationGracePeriodSeconds: 1
+      containers:
+      - name: main
+        image: busybox:1.37
+        command: [sleep, infinity]
+        securityContext:
+          privileged: false
+          runAsUser: 0
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: bell
+spec:
+  selector:
+    matchLabels:
+      app: bell
+  template:
+    metadata:
+      labels:
+        app: bell
+    spec:
+      terminationGracePeriodSeconds: 1
+      hostPID: true
+      containers:
+      - name: main
+        image: busybox:1.37
+        command: [sleep, infinity]
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: buoy
+spec:
+  selector:
+    matchLabels:
+      app: buoy
+  template:
+    metadata:
+      labels:
+        app: buoy
+    spec:
+      terminationGracePeriodSeconds: 1
+      containers:
+      - name: main
+        image: busybox:1.37
+        command: [sleep, infinity]
+        volumeMounts:
+        - name: host
+          mountPath: /host
+      volumes:
+      - name: host
+        emptyDir: {}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: crane
+spec:
+  selector:
+    matchLabels:
+      app: crane
+  template:
+    metadata:
+      labels:
+        app: crane
+    spec:
+      terminationGracePeriodSeconds: 1
+      containers:
+      - name: main
+        image: busybox:1.37
+        command: [sleep, infinity]
+      - name: hook
+        image: busybox:1.37
+        command: [sleep, infinity]
+        securityContext:
+          privileged: true
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: depot
+spec:
+  selector:
+    matchLabels:
+      app: depot
+  template:
+    metadata:
+      labels:
+        app: depot
+    spec:
+      terminationGracePeriodSeconds: 1
+      containers:
+      - name: main
+        image: busybox:1.37
+        command: [sleep, infinity]
+        volumeMounts:
+        - name: goods
+          mountPath: /goods
+          readOnly: true
+      volumes:
+      - name: goods
+        hostPath:
+          path: /etc
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: sail
+spec:
+  selector:
+    matchLabels:
+      app: sail
+  template:
+    metadata:
+      labels:
+        app: sail
+    spec:
+      terminationGracePeriodSeconds: 1
+      shareProcessNamespace: true
+      containers:
+      - name: main
+        image: busybox:1.37
+        command: [sleep, infinity]
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: winch
+spec:
+  selector:
+    matchLabels:
+      app: winch
+  template:
+    metadata:
+      labels:
+        app: winch
+    spec:
+      terminationGracePeriodSeconds: 1
+      initContainers:
+      - name: prepare
+        image: busybox:1.37
+        command: ["true"]
+        securityContext:
+          privileged: true
+      containers:
+      - name: main
+        image: busybox:1.37
+        command: [sleep, infinity]

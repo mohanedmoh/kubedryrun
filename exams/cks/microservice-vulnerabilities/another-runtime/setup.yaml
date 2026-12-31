@@ -1,0 +1,37 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: samples
+spec:
+  selector:
+    matchLabels:
+      app: samples
+  template:
+    metadata:
+      labels:
+        app: samples
+    spec:
+      terminationGracePeriodSeconds: 1
+      containers:
+      - name: samples
+        image: busybox:1.37
+        command: [sleep, infinity]
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: scales
+spec:
+  selector:
+    matchLabels:
+      app: scales
+  template:
+    metadata:
+      labels:
+        app: scales
+    spec:
+      terminationGracePeriodSeconds: 1
+      containers:
+      - name: scales
+        image: busybox:1.37
+        command: [sleep, infinity]

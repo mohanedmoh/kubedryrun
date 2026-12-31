@@ -1,0 +1,10 @@
+title: Repair what KubeLinter finds
+skills: [static-analysis]
+namespace: scaffold
+minutes: 10
+docs:
+- https://kubernetes.io/docs/tasks/configure-pod-container/security-context/
+- https://kubernetes.io/docs/concepts/configuration/manage-resources-containers/
+based_on:
+- https://github.com/DevOpsDerek/kubestronaut
+- https://github.com/D00D33/cks-practice-exam

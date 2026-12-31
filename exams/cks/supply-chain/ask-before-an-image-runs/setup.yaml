@@ -1,0 +1,43 @@
+# A web server that answers the questions of the API server with a few lines of JavaScript
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: inspector
+data:
+  nginx.conf: |
+    load_module modules/ngx_http_js_module.so;
+    events {}
+    http {
+      js_import /etc/nginx/review.js;
+      server {
+        listen 443 ssl;
+        ssl_certificate /etc/nginx/tls/tls.crt;
+        ssl_certificate_key /etc/nginx/tls/tls.key;
+        location = /review {
+          client_body_buffer_size 1m;
+          js_content review.answer;
+        }
+      }
+    }
+  review.js: |
+    function answer(request) {
+      const review = JSON.parse(request.requestText);
+      const refused = review.spec.containers.map((c) => c.image)
+        .filter((image) => !image.includes('@') && !/:(?!latest$)[^:\/]+$/.test(image));
+      review.status = { allowed: refused.length === 0 };
+      if (refused.length) review.status.reason = 'inspector: no version: ' + refused.join(', ');
+      request.headersOut['Content-Type'] = 'application/json';
+      request.return(200, JSON.stringify(review));
+    }
+    export default { answer };
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: inspector
+spec:
+  clusterIP: 10.96.77.77
+  selector:
+    app: inspector
+  ports:
+  - port: 443

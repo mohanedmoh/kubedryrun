@@ -1,0 +1,11 @@
+title: Accept only encrypted connections between Pods
+skills: [pod-encryption]
+namespace: piazza
+minutes: 8
+own_cluster: true
+docs:
+- https://istio.io/latest/docs/concepts/security/
+- https://istio.io/latest/docs/reference/config/security/peer_authentication/
+based_on:
+- https://github.com/stephrobert/kubernetes-dsoxlab-training
+- https://github.com/D00D33/cks-practice-exam

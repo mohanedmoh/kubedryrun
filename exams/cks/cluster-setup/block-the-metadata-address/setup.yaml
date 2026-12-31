@@ -1,0 +1,112 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: shop
+spec:
+  selector:
+    matchLabels:
+      app: shop
+  template:
+    metadata:
+      labels:
+        app: shop
+    spec:
+      terminationGracePeriodSeconds: 1
+      containers:
+      - name: shop
+        image: busybox:1.37
+        command: [sleep, infinity]
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: stock
+spec:
+  selector:
+    matchLabels:
+      app: stock
+  template:
+    metadata:
+      labels:
+        app: stock
+    spec:
+      terminationGracePeriodSeconds: 1
+      containers:
+      - name: stock
+        image: busybox:1.37
+        command: [sh, -c, "mkdir /www && echo '12 lamps' > /www/index.html && exec httpd -f -p 80 -h /www"]
+        readinessProbe:
+          tcpSocket:
+            port: 80
+          periodSeconds: 1
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: stock
+spec:
+  selector:
+    app: stock
+  ports:
+  - port: 80
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: agent
+spec:
+  selector:
+    matchLabels:
+      app: agent
+  template:
+    metadata:
+      labels:
+        app: agent
+    spec:
+      terminationGracePeriodSeconds: 1
+      containers:
+      - name: agent
+        image: busybox:1.37
+        command: [sleep, infinity]
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: outpost-cloud
+---
+# Plays the part of the cloud: it has the address of the metadata service
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: metadata
+  namespace: outpost-cloud
+spec:
+  selector:
+    matchLabels:
+      app: metadata
+  template:
+    metadata:
+      labels:
+        app: metadata
+    spec:
+      terminationGracePeriodSeconds: 1
+      initContainers:
+      - name: address
+        image: busybox:1.37
+        command: [ip, address, add, 169.254.169.254/32, dev, lo]
+        securityContext:
+          capabilities:
+            add: [NET_ADMIN]
+      containers:
+      - name: metadata
+        image: busybox:1.37
+        command: [sh, -c]
+        args:
+        - |
+          mkdir -p /www/latest/meta-data
+          echo "machine-key: 7f3c-91aa" > /www/latest/meta-data/index.html
+          exec httpd -f -p 80 -h /www
+        readinessProbe:
+          tcpSocket:
+            port: 80
+          periodSeconds: 1

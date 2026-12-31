@@ -1,0 +1,11 @@
+title: Give a website the right certificate
+skills: [ingress-tls]
+namespace: boathouse
+minutes: 8
+docs:
+- https://kubernetes.io/docs/concepts/services-networking/ingress/#tls
+- https://kubernetes.io/docs/concepts/configuration/secret/#tls-secrets
+- https://kubernetes.github.io/ingress-nginx/user-guide/nginx-configuration/annotations/
+based_on:
+- https://github.com/D00D33/cks-practice-exam
+- https://github.com/stephrobert/kubernetes-dsoxlab-training

@@ -1,0 +1,11 @@
+title: Do not let the kubelet answer to strangers
+skills: [node-metadata, cis-benchmark]
+namespace: bastion
+minutes: 8
+own_cluster: true
+docs:
+- https://kubernetes.io/docs/reference/access-authn-authz/kubelet-authn-authz/
+- https://kubernetes.io/docs/reference/config-api/kubelet-config.v1beta1/
+based_on:
+- https://github.com/rnjsxodyd90/CKS-prep
+- https://github.com/DevOpsDerek/kubestronaut

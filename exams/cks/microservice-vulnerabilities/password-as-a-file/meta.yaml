@@ -1,0 +1,10 @@
+title: Move a password from the environment to a file
+skills: [secrets]
+namespace: pharmacy
+minutes: 7
+docs:
+- https://kubernetes.io/docs/concepts/configuration/secret/
+- https://kubernetes.io/docs/tasks/inject-data-application/distribute-credentials-secure/
+based_on:
+- https://github.com/rnjsxodyd90/CKS-prep
+- https://github.com/DevOpsDerek/kubestronaut

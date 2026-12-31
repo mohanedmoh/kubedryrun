@@ -1,0 +1,11 @@
+title: Enforce the strictest Pod security standard
+skills: [pod-security-standards]
+namespace: mint
+minutes: 9
+docs:
+- https://kubernetes.io/docs/concepts/security/pod-security-standards/
+- https://kubernetes.io/docs/tasks/configure-pod-container/enforce-standards-namespace-labels/
+- https://kubernetes.io/docs/tasks/configure-pod-container/security-context/
+based_on:
+- https://github.com/rnjsxodyd90/CKS-prep
+- https://github.com/DevOpsDerek/kubestronaut

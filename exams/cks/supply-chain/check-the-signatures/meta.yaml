@@ -1,0 +1,7 @@
+title: Apply only what the build has signed
+skills: [trusted-artifacts]
+namespace: tribunal
+minutes: 8
+docs:
+- https://kubernetes.io/docs/concepts/security/cloud-native-security/
+based_on: [https://github.com/runbook-cloud/sevzero]

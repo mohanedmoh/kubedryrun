@@ -1,6 +1,6 @@
 title: Let one Pod of another namespace in
 skills: [network-policies]
-also: {ckad: [network-policies]}
+also: {ckad: [network-policies], cks: [cluster-access]}
 namespace: distillery
 minutes: 7
 docs:

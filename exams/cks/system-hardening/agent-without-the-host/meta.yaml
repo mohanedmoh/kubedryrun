@@ -1,0 +1,8 @@
+title: Take an agent away from its machine
+skills: [host-footprint]
+namespace: lookout
+minutes: 7
+docs:
+- https://kubernetes.io/docs/concepts/security/pod-security-standards/
+- https://kubernetes.io/docs/tasks/configure-pod-container/security-context/
+based_on: [https://github.com/runbook-cloud/sevzero]

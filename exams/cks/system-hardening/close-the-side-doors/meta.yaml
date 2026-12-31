@@ -1,0 +1,8 @@
+title: Close the ways in that nobody needs
+skills: [outside-access]
+namespace: fortress
+minutes: 7
+docs:
+- https://kubernetes.io/docs/concepts/services-networking/service/
+- https://kubernetes.io/docs/concepts/configuration/overview/
+based_on: [https://github.com/madhuakula/kubernetes-goat]

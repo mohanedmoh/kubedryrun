@@ -1,0 +1,12 @@
+title: Repair what the CIS benchmark finds
+skills: [cis-benchmark]
+namespace: barracks
+minutes: 13
+own_cluster: true
+docs:
+- https://kubernetes.io/docs/reference/command-line-tools-reference/kube-apiserver/
+- https://kubernetes.io/docs/reference/access-authn-authz/authorization/
+- https://kubernetes.io/docs/tasks/configure-pod-container/static-pod/
+based_on:
+- https://github.com/DevOpsDerek/kubestronaut
+- https://github.com/runbook-cloud/sevzero
