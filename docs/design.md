@@ -188,6 +188,9 @@ On a Linux machine with 8 CPUs and 10 GB of RAM, with kind v0.33.0 and Kubernete
 | CKA exam with 16 tasks and four clusters | Ready after eight and a half minutes with new clusters, under two minutes with existing ones. Graded in 11 to 31 seconds |
 | Memory during that exam | 4.5 GB for the clusters, the page and the terminal |
 | The same exam after all containers were stopped | Goes on after 80 seconds |
+| CKS exam with 16 tasks and four clusters | Ready after four and a half minutes when only the shared cluster existed, and after about three with all four. Graded in 23 to 38 seconds |
+| Memory during that exam | 4.8 GB for the clusters, the page and the terminal |
+| Disk for that exam | 9.5 GB, with the node image |
 | 50 CKAD questions on one cluster at once | 117 Pods and 2.7 GB of memory. All solutions together get all points, also after a restart |
 | 51 CKA questions on one cluster at once | 109 Pods and 2.8 GB of memory. All solutions together get all points |
 | Idle cluster | No change to its 307 objects in five minutes |
