@@ -1,0 +1,18 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: passports
+spec:
+  selector:
+    matchLabels:
+      app: passports
+  template:
+    metadata:
+      labels:
+        app: passports
+    spec:
+      terminationGracePeriodSeconds: 1
+      containers:
+      - name: passports
+        image: busybox:1.37
+        command: [sleep, infinity]

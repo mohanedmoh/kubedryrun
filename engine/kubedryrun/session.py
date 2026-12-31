@@ -11,18 +11,18 @@ import threading
 import time
 from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
-from dataclasses import asdict
+from dataclasses import asdict, replace
 from datetime import datetime
 from fractions import Fraction
 from pathlib import Path
 
-from . import Problem, progress, store
+from . import Problem, progress, say, store
 from .exams import Exam, load_exam
 from .grade import Grade, Result, grade
-from .hosts import Host, ensure_all, rebuild, wake
+from .hosts import Host, ensure_all, rebuild, room_for_own, wake
 from .pick import Task, pick
 from .reset import Stuck, footprints, reset_host, reset_scenario
-from .scenarios import load_scenarios, read_scenario
+from .scenarios import counting_for, read_scenario
 from .score import Score, score
 from .start import start
 
@@ -55,12 +55,16 @@ class Session:
         """Picks the tasks and copies them. With a seed, it does not matter what was tried before."""
         protect()
         exam = load_exam(key)
-        scenarios = load_scenarios(exam, lambda _: None)
+        scenarios = counting_for(exam)
         if not scenarios:
             raise Problem(f"The exam '{key}' has no scenarios yet.")
         tried = {name: found[-1]["time"] for name, found in progress.attempts().items()} if seed is None else {}
         seed = random.randrange(1_000_000) if seed is None else seed
-        tasks = pick(exam, scenarios, tried, seed, min(exam.tasks, len(scenarios)))
+        room, wanted = room_for_own(exam), len(exam.own_hosts)
+        if room < wanted:
+            say(f"This machine has memory for {room} of {wanted} clusters that a task may break, so there are fewer such tasks.")
+        small = replace(exam, own_hosts=exam.own_hosts[:room])
+        tasks = pick(small, scenarios, tried, seed, min(exam.tasks, len(scenarios)))
 
         folder = store.STORE / "exam"
         if folder.exists():
@@ -104,7 +108,7 @@ class Session:
         """Finds the clusters again after a restart. A cluster that was replaced has none of the work on it."""
         self.hosts, self.lost = {}, set()
         with ThreadPoolExecutor() as pool:
-            found = list(pool.map(wake, self.clusters))
+            found = list(pool.map(lambda name: wake(name, broken=name in self.exam.own_hosts), self.clusters))
         for host, (name, cluster) in zip(found, self.clusters.items()):
             if host and host.identity() in (cluster, None):  # one that does not answer now may do so later
                 self.hosts[name] = host
@@ -153,10 +157,12 @@ class Session:
 
     def reset(self, number: int) -> list[str]:
         """Starts one task again. Returns new objects on its host that belong to no task."""
+        task = self.tasks[number - 1]
+        if task.scenario.own_cluster:
+            self.rebuild(task.host)
+            return []
         with self.working:
-            if self.state != "running":
-                raise Problem("The exam is over, so its tasks cannot be started again.")
-            task = self.tasks[number - 1]
+            self.must_run()
             if task.host not in self.hosts:
                 raise Stuck(f"The cluster {task.host} is gone, and the work on it too.")
             others = [t.scenario.namespace for t in self.tasks if t.host == task.host and t is not task]
@@ -167,14 +173,22 @@ class Session:
             return strays
 
     def rebuild(self, name: str) -> None:
-        """Builds a host again, with all its tasks. That takes minutes, so the clock stops."""
+        """Builds a host again, with all its tasks. That takes minutes, so the clock stops.
+
+        An own cluster is only put back, which takes about half a minute."""
         with self.working:
             self.tick()
+            self.must_run()
             self.paused = True
             self.hosts.pop(name, None)
             self.lost.add(name)  # until the new one is ready
             try:
-                self.hosts[name] = host = rebuild(self.exam, Host(name))
+                host = Host(name)
+                if name in self.exam.own_hosts:
+                    reset_host(self.exam, host)
+                else:
+                    host = rebuild(self.exam, host)
+                self.hosts[name] = host
                 tasks = [task for task in self.tasks if task.host == name]
                 with ThreadPoolExecutor(8) as pool:
                     list(pool.map(lambda task: start(host, task.scenario), tasks))
@@ -187,6 +201,11 @@ class Session:
                 self.since = self.clock()
                 self.paused = False
             self.save()
+
+    def must_run(self) -> None:
+        """Asked while `working` is held: the time may have ended while a reset waited for another one."""
+        if self.state != "running":
+            raise Problem("The exam is over, so its tasks cannot be started again.")
 
     # --- after the end ---
 

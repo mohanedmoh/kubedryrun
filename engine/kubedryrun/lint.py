@@ -10,11 +10,12 @@ from pathlib import Path
 
 from . import ROOT, Problem, bash
 from . import exams as exams_module
+from .cli import closest
 from .data import read_lines
 from .exams import Exam, all_exams, load_exam
 from .scenarios import Scenario, load_scenarios
 
-FILES = ["meta.yaml", "question.md", "setup.yaml", "setup.sh", "solution.sh", "check.sh"]
+FILES = ["meta.yaml", "question.md", "prepare.sh", "setup.yaml", "setup.sh", "solution.sh", "check.sh"]
 NOTICE = ROOT / "NOTICE"
 PATTERNS = ["solution-*.sh", "wrong-*.sh", "files/"]
 NUMBERS = dict(zip("one two three four five six seven eight nine ten".split(), range(1, 11)))
@@ -52,6 +53,7 @@ def lint(names: list[str], folder: Path | None = None) -> list[Finding]:
     for scenario in chosen:
         for rule in (files, meta, images, hosts, checks, scripts, mentioned):
             found += rule(scenario, exams[scenario.exam])
+        found += counts(scenario, exams)
         found += unique(scenario, [s for s in everything if s is not scenario])
     return found + shellcheck([p for s in chosen for p in sorted(s.path.glob("*.sh"))])
 
@@ -91,6 +93,31 @@ def meta(scenario: Scenario, exam: Exam) -> Iterator[Finding]:
             yield error(path, f"based_on needs links that start with https://, and {link} is none")
         elif link not in NOTICE.read_text().split():
             yield error(path, f"{link} is not in NOTICE. Add it there, with its author and its licence")
+
+
+def counts(scenario: Scenario, exams: dict[str, Exam]) -> Iterator[Finding]:
+    """The exams for which it counts, and what they need for that."""
+    path = scenario.path / "meta.yaml"
+    lines = {text.split(":")[0]: number for number, text in enumerate(path.read_text().splitlines(), 1)}
+    line = lines.get("also")
+    for key in (scenario.exam, *scenario.also) if scenario.own_cluster else ():
+        if key in exams and not exams[key].own_hosts:
+            text = f"the exam '{key}' has no 'own_hosts', so it cannot give a scenario its own cluster"
+            yield error(path, text, lines["own_cluster"])
+    for key, skills in scenario.also.items():
+        if key == scenario.exam:
+            yield error(path, f"it is in the exam '{key}' already", line)
+            continue
+        if key not in exams:
+            yield error(path, f"there is no exam '{key}'. {closest(key, exams)}", line)
+            continue
+        known = [skill for domain in exams[key].domains.values() for skill in domain.skills]
+        for skill in skills:
+            if skill not in known:
+                yield error(path, f"'{skill}' is not a skill of the exam '{key}'. {closest(skill, known)}", line)
+        for link in scenario.docs:
+            if not link.startswith(tuple(exams[key].docs)):
+                yield error(path, f"{link} is not allowed in the exam '{key}'", line)
 
 
 def unique(scenario: Scenario, others: list[Scenario]) -> Iterator[Finding]:
@@ -138,15 +165,23 @@ def images(scenario: Scenario, exam: Exam) -> Iterator[Finding]:
 
 def hosts(scenario: Scenario, exam: Exam) -> Iterator[Finding]:
     for path, text in scenario.texts():
-        for number, line in enumerate(text.splitlines(), 1):
-            found = re.findall(r"""--rule[= ]["']?([^/"'=\s]+)/""", line)
-            if "kind: Ingress" in text:
-                found += re.findall(r"""\bhost:\s*["']?([\w.-]+)""", line)
-            for host in found:
-                if not host.endswith(".localhost"):
-                    yield error(path, f"the host '{host}' must end with .localhost, or nobody can open it", number)
-                elif scenario.namespace not in host:
-                    yield error(path, f"the host '{host}' must contain the namespace '{scenario.namespace}'", number)
+        for number, host in opened(text):
+            if not host.endswith(".localhost"):
+                yield error(path, f"the host '{host}' must end with .localhost, or nobody can open it", number)
+            elif scenario.namespace not in host:
+                yield error(path, f"the host '{host}' must contain the namespace '{scenario.namespace}'", number)
+
+
+def opened(text: str) -> Iterator[tuple[int, str]]:
+    """The hosts under which a file opens something to the outside, with their lines."""
+    found = [r"""--rule[= ]["']?([^/"'=\s]+)/"""]
+    if "kind: Ingress" in text:
+        found += [r"""\bhost:\s*["']?([\w.-]+)"""]
+    if "gateway.networking.k8s.io/" in text:  # a list in one line, or in one line each
+        found += [r"\bhostnames?:[ \t]*([^\s#][^#\n]*)", r"\bhostnames:[ \t]*\n((?:[ \t]*- .*\n?)+)"]
+    for match in (m for pattern in found for m in re.finditer(pattern, text, re.MULTILINE)):
+        for name in re.finditer(r"[\w*][\w.*-]*", match[1]):
+            yield text.count("\n", 0, match.start(1) + name.start()) + 1, name[0]
 
 
 def checks(scenario: Scenario, exam: Exam) -> Iterator[Finding]:
@@ -207,7 +242,7 @@ def expected(name: str | None, words: list[str | None]) -> list[str]:
     if name == "ready" and words and words[0]:
         return [words[0].split("/")[-1]]
     if name == "field" and len(words) == 3:
-        value = "" if words[2] in (None, "true", "false") else words[2]
+        value = "" if (words[2] or "").lower() in ("", "true", "false") else words[2]
         return [*([words[0].split("/")[-1]] if words[0] else []), *re.findall(r"\w[\w.-]*", value)]
     if name == "kubectl" and words[:1] == ["get"]:
         plain, skip = [], False

@@ -48,5 +48,7 @@ spec:
     - name: state
       mountPath: /state
   volumes:
+  # In memory, so it is empty after a restart of the machine, and the container crashes once more
   - name: state
-    emptyDir: {}
+    emptyDir:
+      medium: Memory

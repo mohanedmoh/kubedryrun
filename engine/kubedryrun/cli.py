@@ -80,31 +80,47 @@ def new(args):
 @command(
     ("test [name...]", "prove that the checks fail before the solution and pass after it"),
     ("test --together [name...]", "prove that they work on one cluster at the same time, as in an exam"),
+    ("test [--together] <exam>", "the same for all scenarios that count for an exam"),
 )
 def test(args):
     from . import hosts, prove, session
-    from .exams import load_exam
+    from .exams import all_exams, load_exam
     from .lint import lint
-    from .scenarios import find
+    from .scenarios import counting_for, find
 
     at_once = "--together" in args
     args = [arg for arg in args if arg != "--together"]
     no_more("test", args, names=len(args))
     session.protect()
-    chosen = [find(name) for name in args] or every_scenario()
-    found = lint([scenario.name for scenario in chosen] if args else [])
+    named = [arg for arg in args if arg in all_exams()]
+    if named and len(named) < len(args):
+        raise Problem("Name exams or scenarios, but not both at once")
+    exams = [load_exam(key) for key in named or all_exams()]
+    if named:
+        chosen = [scenario for exam in exams for scenario in counting_for(exam)]
+    else:
+        chosen = [find(name) for name in args] or every_scenario()
+    found = lint(list(dict.fromkeys(scenario.name for scenario in chosen)) if args else [])
     print(*found, sep="\n", end="\n\n" if found else "")
     if any(finding.level == "error" for finding in found):
         return 1
     if at_once:
-        everything = {key: [s for s in chosen if s.exam == key] for key in dict.fromkeys(s.exam for s in chosen)}
-        jobs = [(f"{key}, all at once", key, partial(prove.together, scenarios=some)) for key, some in everything.items()]
+        for scenario in [s for s in chosen if s.own_cluster]:
+            print(f"{scenario.name} needs a cluster of its own, so it is not part of this.")
+        chosen = [scenario for scenario in chosen if not scenario.own_cluster]
+        names = {scenario.name for scenario in chosen}
+        everything = [(exam, [s for s in counting_for(exam) if s.name in names]) for exam in exams]
+        jobs = [
+            (f"{exam.key}, all at once", exam, exam.hosts[0], partial(prove.together, scenarios=some))
+            for exam, some in everything
+            if some
+        ]
     else:
-        jobs = [(s.name, s.exam, partial(prove.prove, scenario=s)) for s in chosen]
+        homes = {scenario.exam: load_exam(scenario.exam) for scenario in chosen}
+        jobs = [(s.name, homes[s.exam], homes[s.exam].host_for(s), partial(prove.prove, scenario=s)) for s in chosen]
     failed = []
-    for name, key, proof in jobs:
-        exam = load_exam(key)
-        host = hosts.ensure(exam, exam.hosts[0])
+    for name, exam, where, proof in jobs:
+        host = hosts.ensure(exam, where)
         print(name)
         try:
             for step in proof(exam, host):
@@ -116,7 +132,7 @@ def test(args):
         print()
     names = list(dict.fromkeys(failed))
     result = f"{len(names)} not proven: {', '.join(names)}" if names else "all proven"
-    print(f"{count(len(chosen), 'scenario')}, {result}")
+    print(f"{count(len({s.name for s in chosen}), 'scenario')}, {result}")
     return 1 if names else 0
 
 
@@ -229,9 +245,14 @@ def reset(args):
         return reset_task(unfinished.tasks, args[0])
     scenario = find(args[0])
     exam = load_exam(scenario.exam)
-    host = hosts.ensure(exam, exam.hosts[0])
+    host = hosts.ensure(exam, exam.host_for(scenario))
     try:
-        strays = reset.reset_scenario(host, scenario)
+        if scenario.own_cluster:
+            reset.reset_host(exam, host)
+            reset.start(host, scenario)
+            strays = []
+        else:
+            strays = reset.reset_scenario(host, scenario)
     except reset.Stuck as problem:
         raise Problem(f"{problem.text}\nOr leave your shell and run ./dryrun try {scenario.name} again.") from None
     result = grade.grade(host, scenario, wait=0)
@@ -290,7 +311,7 @@ def affected(args):
     from .scenarios import SHARED, affected, groups
 
     print("engine=" + ("true" if any(path.startswith(SHARED) for path in args) else "false"))
-    print("scenarios=" + json.dumps([" ".join(group) for group in groups(affected(args), 4)]))
+    print("scenarios=" + json.dumps([" ".join(group) for group in groups(affected(args))]))
 
 
 @command(("images", "for CI: prepare the images for the clusters and the terminal"))

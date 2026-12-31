@@ -1,5 +1,6 @@
 title: Bring settings from files into a container
 skills: [config-maps]
+also: {cka: [application-settings]}
 namespace: hotel
 minutes: 7
 docs:

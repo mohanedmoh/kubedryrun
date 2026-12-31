@@ -1,0 +1,7 @@
+title: Repair a kubeconfig that does not work
+skills: [nodes]
+namespace: mailroom
+minutes: 7
+docs:
+- https://kubernetes.io/docs/concepts/configuration/organize-cluster-access-kubeconfig/
+- https://kubernetes.io/docs/tasks/access-application-cluster/configure-access-multiple-clusters/

@@ -14,7 +14,8 @@ def practise(tmp_path, monkeypatch, exams, capsys):
     log = []
 
     class FakeHost:
-        name = "tea01"
+        def __init__(self, name):
+            self.name = name
 
         def shell(self):
             log.append("shell")
@@ -29,7 +30,7 @@ def practise(tmp_path, monkeypatch, exams, capsys):
             return Grade([Result(n in (1, 4), 1, "Water", "no water"), Result(n in (3, 4), 3, "Heat", "still cold")], 4)
 
         monkeypatch.setattr(practice, "grade", grade)
-        monkeypatch.setattr(practice, "traces", lambda host: object() if touched else "nothing new")
+        monkeypatch.setattr(practice, "traces", lambda host, scenario: object() if touched else "nothing new")
         monkeypatch.setattr("builtins.input", lambda text="": next(answers))
         code = cli.main(["try", *args])
         out = capsys.readouterr()
@@ -38,7 +39,7 @@ def practise(tmp_path, monkeypatch, exams, capsys):
     monkeypatch.setattr(store, "STORE", tmp_path / "store")
     monkeypatch.setattr(exams_module, "EXAMS", exams)
     monkeypatch.setattr(practice, "has_terminal", lambda: True)
-    monkeypatch.setattr("kubedryrun.hosts.ensure", lambda exam, name: FakeHost())
+    monkeypatch.setattr("kubedryrun.hosts.ensure", lambda exam, name: FakeHost(name))
     monkeypatch.setattr(practice, "reset_host", lambda exam, host: log.append("reset"))
     monkeypatch.setattr(practice, "start", lambda host, scenario: log.append(f"start {scenario.name}"))
     monkeypatch.setattr(practice, "leave_question", lambda host, scenario: None)

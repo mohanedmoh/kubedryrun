@@ -26,6 +26,8 @@ docs: [https://kubernetes.io/docs/concepts/policy/resource-quotas/]
 
 The first skill decides in which domain the scenario counts. All skill names are in [exams/ckad/exam.yaml](../exams/ckad/exam.yaml). `minutes` is your guess of how long a prepared candidate needs.
 
+If the question also fits another exam, say so with `also`, for example `also: {cka: [scheduling]}`. The names in it are skills of that exam, and the first one decides the domain there. The question stays where it is, and one proof is enough for both.
+
 ## 3. Write the question
 
 `question.md`:
@@ -154,23 +156,43 @@ A check must stand on its own line, outside of `if`, loops and functions, becaus
 
 `./dryrun lint` checks most of these within a second.
 
-The namespace belongs to your scenario alone, and no other scenario may have a namespace whose name contains yours. If your scenario creates something outside its namespace, for example a ClusterRole, the name must start with the namespace: `kitchen-quota-reader`. For a custom resource definition, the group starts with it: `ovens.kitchen-quota.example.com`. This is how a single question can be reset during an exam. Only a `wrong-<name>.sh` may ignore this, because forgetting the namespace is a mistake worth testing.
+The namespace belongs to your scenario alone, and no other scenario may have a namespace whose name contains yours. If your scenario creates something outside its namespace, for example a ClusterRole, the name must start with the namespace: `kitchen-quota-reader`. For a custom resource definition, the group starts with it: `ovens.kitchen-quota.example.com`. A second namespace works the same way, and everything in `kitchen-quota-guests` belongs to your scenario too. This is how a single question can be reset during an exam. Only a `wrong-<name>.sh` may ignore this, because forgetting the namespace is a mistake worth testing.
 
-Hosts of an Ingress contain the namespace and end with `.localhost`, for example `kitchen-quota.localhost`. Node ports are between 30000 and 32767, and every port is used by one scenario only.
+Hosts of an Ingress or an HTTPRoute contain the namespace and end with `.localhost`, for example `kitchen-quota.localhost`. Node ports are between 30000 and 32767, and every port is used by one scenario only.
 
 Images come from [images.txt](../images.txt). They all have a fixed version and exist for Intel and ARM machines. If you need another one, add it to the list and say why in the pull request. An image that is broken on purpose needs the comment `# lint: broken image` on its line.
 
 If Pods in your setup are broken on purpose, set `starts_broken: true` in `meta.yaml`. Otherwise the test waits until they are ready.
 
-Links in `docs` must go to pages that are allowed in the exam.
+Most questions share a cluster with others, so they must leave the cluster itself alone. If yours needs to break something, such as the kubelet, a certificate or CoreDNS, set `own_cluster: true` in `meta.yaml`. It then gets a cluster of its own with two nodes, and may change everything on it. More about that [below](#questions-that-break-their-cluster).
+
+Links in `docs` must go to pages that are allowed in the exam, and in every exam under `also`.
 
 `lint` warns when a check expects a name or a value that is in neither the question nor the setup. Often the question is missing something. If a prepared candidate has to know the value, add `# lint: not in the question` to the line of the check.
 
 Files for the learner go into a folder `files/`. They are copied to `/opt/course/<namespace>/`, which is also the place for files that the learner has to write.
 
+Slow downloads, such as a program that the question needs, belong in a file `prepare.sh`. It runs as `root` before the setup and may take ten minutes. Keep what it downloads in `/var/lib/kubedryrun`, which stays when the host is cleaned or put back, let it download only what is missing, and compare the checksums. `upgrade-the-control-plane` does all of that.
+
 A question may ask the learner to create the namespace. In that case remove it in `setup.sh` with `kubectl delete namespace <namespace>`.
 
+An exam can be stopped and goes on later, also after a restart of the computer. Then all containers start again, and what your question needs must still be there. Keep it in a volume: an `emptyDir` stays, and the files of the container itself and anything that a script has started with `kubectl exec` are gone. Init containers run again too, so let them leave alone what is already there. A check must not compare an answer with something that changes in a restart, such as the IP address of a Pod or its number of restarts. An application can also crash once after a restart, because the network comes back later than the Pods. If a check counts crashes, it should do so only in a Pod that is younger than the machine, as `wait-for-database` does. Try it with `./dryrun test --together <name>`: the cluster starts again before the solution and once more after it.
+
 Pods that ignore the stop signal, such as a shell with an endless loop, take 30 seconds to go away. During that time a check may still see the old Pod. Set `terminationGracePeriodSeconds: 1` for them.
+
+## Questions that break their cluster
+
+With `own_cluster: true`, nothing else runs on the cluster of your question. It has a control plane, which is also the host that the learner logs in to, and one worker. From the host, `ssh worker` leads to the worker, in the question as well as in your scripts. Both `candidate` and `root` can use it, and `sudo` works on both machines.
+
+After each answer the engine puts the cluster back from a saved state. That takes about 20 seconds and covers `/etc`, etcd and the files of the kubelet on both nodes. Programs in `/usr/bin` are not covered. If your question replaces some, copy the old ones to `/var/lib/kubedryrun/bin` first, and the engine puts them back too. If something else in `/usr` is damaged, only a new cluster helps, and `./dryrun test` tells you if that happened.
+
+`setup.yaml` is applied first, and its Pods get ready. After that `setup.sh` runs, which is the place to break something. Let it wait until the damage can be seen. Otherwise a check may pass on the untouched cluster, because Kubernetes has not noticed yet.
+
+Answers may take five minutes instead of two.
+
+The checks run on the host as `root`, also when the API server is down. A check that needs it then fails, and that is right.
+
+Such a question can count for another exam only if that one has clusters for it, which is the key `own_hosts` in its `exam.yaml`. `./dryrun test --together` leaves these questions out.
 
 ## Where questions may come from
 

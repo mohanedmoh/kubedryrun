@@ -1,0 +1,7 @@
+title: Take a node out of service
+skills: [lifecycle, nodes]
+namespace: ballroom
+minutes: 6
+own_cluster: true
+docs:
+- https://kubernetes.io/docs/tasks/administer-cluster/safely-drain-node/

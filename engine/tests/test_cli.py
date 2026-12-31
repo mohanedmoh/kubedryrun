@@ -178,7 +178,7 @@ def test_affected_tells_ci_what_to_test(exams, monkeypatch, capsys):
     assert cli.main(["affected", "exams/demo/kettle/boil-water/check.sh", "docs/design.md"]) == 0
     assert capsys.readouterr().out == 'engine=false\nscenarios=["boil-water"]\n'
     cli.main(["affected", "engine/kubedryrun/hosts.py"])
-    assert capsys.readouterr().out == 'engine=true\nscenarios=["serve-tea", "boil-water", "pour-water"]\n'
+    assert capsys.readouterr().out == 'engine=true\nscenarios=["serve-tea boil-water pour-water"]\n'
     cli.main(["affected"])
     assert capsys.readouterr().out == "engine=false\nscenarios=[]\n"
 

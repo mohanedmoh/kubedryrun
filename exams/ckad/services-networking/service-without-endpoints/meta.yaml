@@ -1,5 +1,6 @@
 title: Find out why a Service does not answer
 skills: [services]
+also: {cka: [network-trouble]}
 namespace: radio
 minutes: 6
 docs:

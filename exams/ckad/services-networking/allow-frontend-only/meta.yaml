@@ -1,5 +1,6 @@
 title: Only the frontend may reach the API
 skills: [network-policies]
+also: {cka: [network-policies]}
 namespace: gallery
 minutes: 8
 docs: [https://kubernetes.io/docs/concepts/services-networking/network-policies/]

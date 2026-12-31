@@ -11,6 +11,7 @@ from .hosts import NEW_HOME, Host, checksum, rebuild
 from .scenarios import Scenario
 from .snapshot import Name, baseline, checksums, differences, objects
 from .start import start
+from .state import footprint, restore
 
 PATIENCE = 60  # seconds that new objects may take to disappear
 HEALS = 15  # seconds that the cluster may take to repair an object of its own
@@ -48,7 +49,8 @@ class Stuck(Problem):
 
 def reset_host(exam: Exam, host: Host) -> str:
     """Removes everything that is new on a host. If that is not enough, builds a new cluster."""
-    left = clear_host(host)
+    broken = host.name in exam.own_hosts and not restore(host)
+    left = ["it does not start"] if broken else clear_host(host)
     if not left:
         return "clean"
     say(f"{host.name} cannot be cleaned ({left[0]}), so it is built again.")
@@ -69,7 +71,8 @@ def clear_host(host: Host) -> list[str]:
     images = 'podman rm -af; ids=$(podman images -aq); [ -z "$ids" ] || podman rmi -af'
     host.run(images, user="candidate")
     host.run(images)
-    host.run(TIDY)
+    for node in host.nodes:
+        host.run(TIDY, node=node)
     host.run("podman unshare true", user="candidate")  # its first call after that prints a warning
     return []
 
@@ -111,20 +114,28 @@ def clear_scenario(host: Host, space: str) -> None:
 def belongs(name: Name, item: dict, space: str, before: dict[Name, str]) -> bool:
     """Whether an object is part of the scenario with this namespace.
 
-    Outside its namespace, the names of a scenario start with it. An object of the original cluster
-    never belongs to one, not even the role "admin" to the namespace "admin".
+    Outside its namespace, the names of a scenario start with it, also those of other namespaces. An object of the
+    original cluster never belongs to one, not even the role "admin" to the namespace "admin".
     """
     if name in before:
         return False
     if name.namespace and Name("", "Namespace", "", name.namespace) not in before:
-        return name.namespace == space
-    if (item.get("spec", {}).get("claimRef") or {}).get("namespace") == space:
+        return inside(name.namespace, space)
+    if inside((item.get("spec", {}).get("claimRef") or {}).get("namespace", ""), space):
         return True
     return bool(re.search(rf"(^|\.){re.escape(space)}([-.:]|$)", name.name))
 
 
+def inside(namespace: str, space: str) -> bool:
+    """A scenario may have more namespaces than one, if their names start with its own, such as "tea-guests"."""
+    return f"{namespace}-".startswith(f"{space}-")
+
+
 def footprints(host: Host, scenarios: Iterable[Scenario]) -> dict[str, str]:
     """A checksum of everything that belongs to each scenario. It changes as soon as a learner does something."""
+    scenarios = list(scenarios)
+    if any(scenario.own_cluster for scenario in scenarios):  # then it is the only one
+        return {scenario.name: footprint(host) for scenario in scenarios}
     before, now = baseline(host), objects(host)
     sums = checksums(now)
     files = host.do("cd /opt/course; find . -type f -exec sha256sum {} +; find .").splitlines()
@@ -171,5 +182,5 @@ def unblock(host: Host, space: str, things: dict[Name, dict]) -> None:
     """Kubernetes cannot finish deleting a namespace while a part of it waits for someone, or metrics-server is down."""
     host.answers(within=PATIENCE)
     clear = """--type=merge -p '{"metadata":{"finalizers":null}}'"""
-    blocked = [n for n, item in things.items() if n.namespace == space and item["metadata"].get("finalizers")]
-    host.run("\n".join(f"kubectl -n {space} patch {name.type} {shlex.quote(name.name)} {clear}" for name in blocked))
+    blocked = [n for n, item in things.items() if inside(n.namespace, space) and item["metadata"].get("finalizers")]
+    host.run("\n".join(f"kubectl -n {n.namespace} patch {n.type} {shlex.quote(n.name)} {clear}" for n in blocked))

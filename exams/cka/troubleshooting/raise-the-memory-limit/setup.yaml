@@ -1,0 +1,34 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: crusher
+spec:
+  selector:
+    matchLabels:
+      app: crusher
+  template:
+    metadata:
+      labels:
+        app: crusher
+    spec:
+      terminationGracePeriodSeconds: 1
+      containers:
+      - name: belt
+        image: busybox:1.37
+        command: [sh, -c, echo "the belt moves" && exec sleep infinity]
+        resources:
+          requests: {memory: 16Mi}
+          limits: {memory: 32Mi}
+      - name: stones
+        image: busybox:1.37
+        command:
+        - sh
+        - -c
+        - |
+          echo "loading the stones"
+          head -c 60000000 /dev/zero > /dev/shm/stones || exit 1
+          echo "the stones are in"
+          exec sleep infinity
+        resources:
+          requests: {memory: 16Mi}
+          limits: {memory: 32Mi}

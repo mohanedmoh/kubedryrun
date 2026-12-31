@@ -1,0 +1,45 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: plan
+data:
+  passengers: "6"
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: coach
+spec:
+  selector:
+    matchLabels:
+      app: coach
+  template:
+    metadata:
+      labels:
+        app: coach
+    spec:
+      terminationGracePeriodSeconds: 1
+      initContainers:
+      - name: passengers
+        image: busybox:1.37
+        command: [sh, -c, echo "$(cat /plan/passengers) passengers have a seat"]
+        volumeMounts:
+        - {name: plan, mountPath: /plan}
+      - name: horses
+        image: busybox:1.37
+        command:
+        - sh
+        - -c
+        - |
+          [ -s /plan/horses ] || { echo "error: /plan/horses does not say how many horses we need" >&2; exit 1; }
+          echo "$(cat /plan/horses) horses are ready"
+        volumeMounts:
+        - {name: plan, mountPath: /plan}
+      containers:
+      - name: coach
+        image: busybox:1.37
+        command: [sh, -c, echo "the coach leaves" && exec sleep infinity]
+      volumes:
+      - name: plan
+        configMap:
+          name: plan

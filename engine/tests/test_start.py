@@ -23,6 +23,15 @@ def deployment(**status):
     return {"kind": "Deployment", "metadata": {"name": "web", "generation": 2}, "spec": {"replicas": 2}, "status": status}
 
 
+def held_up(*before):
+    """The container has to wait for those that run before it."""
+    return pod({"waiting": {"reason": "PodInitializing"}}, phase="Pending", initContainerStatuses=[{"state": s} for s in before])
+
+
+def running_for(seconds):
+    return {"running": {"startedAt": f"{datetime.now(UTC) - timedelta(seconds=seconds):%Y-%m-%dT%H:%M:%SZ}"}}
+
+
 RUNNING, DONE = {"running": {}}, {"terminated": {"reason": "Completed"}}
 CREATING, CRASHED = {"waiting": {"reason": "ContainerCreating"}}, {"waiting": {"reason": "CrashLoopBackOff"}}
 NO_NODE = {"kind": "Pod", "metadata": {"name": "cup"}, "status": {"phase": "Pending", "conditions": [{"type": "PodScheduled", "status": "False"}]}}
@@ -38,6 +47,11 @@ NO_NODE = {"kind": "Pod", "metadata": {"name": "cup"}, "status": {"phase": "Pend
         (pod(CRASHED), True, None),
         (pod(CREATING), True, "Pod cup is still starting"),
         (NO_NODE, True, None),
+        (held_up(CRASHED), True, None),
+        (held_up({"terminated": {"exitCode": 1}}), True, None),
+        (held_up(CRASHED), False, "Pod cup is not ready (PodInitializing)"),
+        (held_up({"terminated": {"exitCode": 0}}, {"waiting": {"reason": "PodInitializing"}}), True, "Pod cup is still starting"),
+        (held_up({}), True, "Pod cup is still starting"),
         (deployment(observedGeneration=2, replicas=2, updatedReplicas=2, readyReplicas=2), False, None),
         (deployment(observedGeneration=1, replicas=2, updatedReplicas=2, readyReplicas=2), False, "Deployment web is not ready"),
         (deployment(observedGeneration=2, replicas=2, updatedReplicas=2, readyReplicas=1), False, "Deployment web is not ready"),
@@ -51,14 +65,18 @@ def test_when_a_setup_has_settled(item, broken, waits_for):
     assert start.waits_for(item, broken) == waits_for
 
 
-def test_a_pod_without_a_probe_must_run_for_a_moment(monkeypatch):
+def test_a_pod_without_a_probe_must_run_for_a_moment():
     """Kubernetes calls it ready as soon as it runs, even if it crashes right after that."""
-    now = datetime.now(UTC)
-    fresh, old = ({"running": {"startedAt": f"{now - timedelta(seconds=s):%Y-%m-%dT%H:%M:%SZ}"}} for s in (0, 5))
+    fresh, old = running_for(0), running_for(5)
     assert start.waits_for(pod(fresh, ready=True), False) == "Pod cup has only just started"
     assert start.waits_for(pod(old, ready=True), False) is None
     probed = pod(fresh, ready=True) | {"spec": {"containers": [{"readinessProbe": {}}]}}
     assert start.waits_for(probed, False) is None
+
+
+def test_a_pod_may_be_held_up_by_an_init_container_that_never_ends():
+    assert start.waits_for(held_up(running_for(0)), True) == "Pod cup is still starting"
+    assert start.waits_for(held_up(running_for(5)), True) is None
 
 
 class FakeHost:

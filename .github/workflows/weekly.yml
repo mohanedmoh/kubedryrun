@@ -10,18 +10,60 @@ permissions:
   contents: read
 
 jobs:
+  groups:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    outputs:
+      scenarios: ${{ steps.all.outputs.scenarios }}
+      exams: ${{ steps.exams.outputs.keys }}
+    steps:
+    - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      with:
+        persist-credentials: false
+    - id: all
+      run: ./dryrun affected versions.env | tee -a "$GITHUB_OUTPUT" # a change to this file affects every scenario
+    - id: exams
+      run: printf '%s\n' exams/*/exam.yaml | jq -Rnr '"keys=\([inputs | split("/")[1]])"' | tee -a "$GITHUB_OUTPUT"
+
   scenarios:
+    needs: groups
     strategy:
       fail-fast: false
       matrix:
         machine: [ubuntu-latest, ubuntu-24.04-arm]
-        how: ["", --together]
+        names: ${{ fromJSON(needs.groups.outputs.scenarios) }}
+    runs-on: ${{ matrix.machine }}
+    timeout-minutes: 60
+    steps:
+    - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      with:
+        persist-credentials: false
+    - run: sudo sysctl -w fs.inotify.max_user_instances=512
+    - run: |
+        # shellcheck disable=SC2086 # several names
+        ./dryrun test $NAMES
+      env:
+        NAMES: ${{ matrix.names }}
+    - if: failure()
+      run: cat .kubedryrun/kind.log || true
+
+  # All scenarios of an exam on one cluster
+  together:
+    needs: groups
+    strategy:
+      fail-fast: false
+      matrix:
+        machine: [ubuntu-latest, ubuntu-24.04-arm]
+        exam: ${{ fromJSON(needs.groups.outputs.exams) }}
     runs-on: ${{ matrix.machine }}
     timeout-minutes: 90
     steps:
     - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       with:
         persist-credentials: false
-    - run: ./dryrun test ${{ matrix.how }}
+    - run: sudo sysctl -w fs.inotify.max_user_instances=512
+    - run: ./dryrun test --together "$EXAM"
+      env:
+        EXAM: ${{ matrix.exam }}
     - if: failure()
       run: cat .kubedryrun/kind.log || true

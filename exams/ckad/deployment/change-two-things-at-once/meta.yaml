@@ -1,5 +1,6 @@
 title: Two changes, one rollout
 skills: [rollouts]
+also: {cka: [application-updates]}
 namespace: laundry
 minutes: 5
 docs:

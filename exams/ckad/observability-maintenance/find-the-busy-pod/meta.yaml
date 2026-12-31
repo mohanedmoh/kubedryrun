@@ -1,5 +1,6 @@
 title: Find out which Pod uses the most
 skills: [cli-monitoring]
+also: {cka: [resource-usage]}
 namespace: factory
 minutes: 4
 docs:

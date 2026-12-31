@@ -1,0 +1,9 @@
+title: Let a colleague into one namespace
+skills: [rbac]
+namespace: embassy
+minutes: 12
+docs:
+- https://kubernetes.io/docs/reference/access-authn-authz/certificate-signing-requests/
+- https://kubernetes.io/docs/tasks/tls/certificate-issue-client-csr/
+- https://kubernetes.io/docs/reference/access-authn-authz/rbac/
+- https://kubernetes.io/docs/tasks/access-application-cluster/configure-access-multiple-clusters/

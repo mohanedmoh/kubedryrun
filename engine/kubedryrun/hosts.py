@@ -7,11 +7,12 @@ import io
 import os
 import subprocess
 import tarfile
+import time
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from typing import NamedTuple
 
-from . import ROOT, Problem, say, snapshot
+from . import ROOT, Problem, say, snapshot, state
 from .data import read_lines
 from .exams import Exam
 from .store import save
@@ -23,6 +24,8 @@ LOCK = ROOT / "images.lock"  # the digests of the ready-made images
 NOTES = "/etc/kubedryrun"  # what the engine remembers about a host is kept on the host
 ADMIN = "/etc/kubernetes/admin.conf"
 ROOM = 64  # inotify instances for one cluster with a few Pods
+ROOM_WITH_WORKER = 96
+SHARED, OWN = 1300, 900  # MB of memory for a cluster with many tasks, and for one with a single task
 
 MORE_INOTIFY = (
     "Raise the limit until the next restart of this machine with:\n"
@@ -44,6 +47,41 @@ for home in /root /etc/skel; do install -D -m 600 {ADMIN} $home/.kube/config; do
 {NEW_HOME}
 # The cluster deletes this token by itself after a day, which would look like somebody's change.
 kubectl -n kube-system delete secret bootstrap-token-abcdef --ignore-not-found
+# The real hosts have these two, and only this place has the version that fits
+etcd=/run/containerd/io.containerd.runtime.v2.task/k8s.io/$(crictl ps -q --name etcd)/rootfs/usr/local/bin
+cp "$etcd/etcdctl" "$etcd/etcdutl" /usr/local/bin/
+kubectl get namespace kube-system -o jsonpath='{{.metadata.uid}}' > {NOTES}/identity
+"""
+
+# From the first node, "ssh worker" leads to the other one. Prints the key that must be let in there.
+WAY_TO_WORKER = f"""
+set -eu
+ssh-keygen -q -t ed25519 -N '' -C worker -f /root/.ssh/id_ed25519
+install -D -m 600 /root/.ssh/id_ed25519 /etc/skel/.ssh/id_ed25519
+printf '%s\\n' 'Host worker' "  HostName $WORKER" '  User candidate' '  StrictHostKeyChecking no' \\
+  '  UserKnownHostsFile /dev/null' '  LogLevel ERROR' > /etc/ssh/ssh_config.d/worker.conf
+{NEW_HOME}
+cat /root/.ssh/id_ed25519.pub
+"""
+
+PREPARE_WORKER = f"""
+set -eu
+mkdir -p {NOTES}
+echo worker > {NOTES}/name
+cat > /etc/ssh/candidate_keys
+"""
+
+# Before that, a command ends up in the top control group of the node, and that must be empty for the kubelet
+BOOTED = """
+cd /sys/fs/cgroup
+{ [ ! -f cgroup.controllers ] || [ -n "$(cat cgroup.subtree_control)" ]; } && systemctl show --property Version >/dev/null
+"""
+
+# On the server's side, because a large type does not fit into the note that kubectl leaves on an object otherwise.
+ADD = """
+set -eo pipefail
+kubectl apply --server-side -f -
+kubectl get crd -o name | xargs -r kubectl wait --for=condition=Established --timeout=30s
 """
 
 # Prints "yes" if a NetworkPolicy really blocks. On some kernels it silently does nothing.
@@ -87,11 +125,17 @@ class Host:
         self.cluster = PREFIX + name
         self.container = f"{self.cluster}-control-plane"
 
+    @property
+    def nodes(self) -> list[str]:
+        """The containers of all its nodes. The first one is the machine that learners log in to."""
+        label = f"label=io.x-k8s.kind.cluster={self.cluster}"
+        return sorted(docker("ps", "-a", "--filter", label, "--format", "{{.Names}}").split())
+
     def __repr__(self):
         return f"Host({self.name!r})"
 
-    def run(self, script: str, user="root", namespace: str | None = None, timeout=60, stdin="", env=None) -> Done:
-        """Runs a Bash script on the host, as root or in a login shell of the candidate."""
+    def run(self, script: str, user="root", namespace: str | None = None, timeout=60, stdin="", env=None, node=None) -> Done:
+        """Runs a Bash script on the host or another node, as root or in a login shell of the candidate."""
         env = dict(env or {})
         if user == "root":
             where, shell = "/", ["bash", "-c"]
@@ -107,7 +151,7 @@ class Host:
                 f" > /run/{namespace}.conf\nexport KUBECONFIG=/run/{namespace}.conf:{ADMIN}\n{script}"
             )
         settings = [part for key, value in env.items() for part in ("-e", f"{key}={value}")]
-        command = ["docker", "exec", "-i", "-u", user, "-w", where, *settings, self.container]
+        command = ["docker", "exec", "-i", "-u", user, "-w", where, *settings, node or self.container]
         command += ["timeout", "-k", "5", str(timeout), *shell, script]
         try:
             done = subprocess.run(command, input=stdin.encode(), capture_output=True, timeout=timeout + 30)
@@ -155,9 +199,31 @@ class Host:
         return docker("inspect", "-f", "{{.State.Status}}", self.container, check=False) or None
 
     def identity(self) -> str | None:
-        """Which cluster this is. A new one with the same name is another one."""
-        done = self.run("kubectl get namespace kube-system -o jsonpath='{.metadata.uid}'", timeout=15)
-        return None if done.code else done.out.strip()
+        """Which cluster this is, also while it is broken. A new one with the same name is another one."""
+        return self.note("identity")
+
+    def wake(self) -> bool:
+        """Starts the machines again if they were stopped. Returns whether they were."""
+        if self.state() in (None, "running"):
+            return False
+        say(f"Starting the cluster {self.name} again.")
+        docker("start", *self.nodes)
+        self.boot()
+        return True
+
+    def restart(self) -> None:
+        """What happens to a cluster when the computer starts again."""
+        docker("stop", "-t", "30", *self.nodes)
+        self.wake()
+        self.answers()
+
+    def boot(self) -> None:
+        """Waits until systemd runs on all nodes. kind does not start the kubelet while a command that came earlier runs."""
+        for node in self.nodes:
+            for _ in range(100):
+                if self.run(BOOTED, node=node, timeout=5).code == 0:
+                    break
+                time.sleep(0.2)
 
     def answers(self, within=120) -> bool:
         """Waits until the cluster and everything that belongs to it is ready. What learners made does not count."""
@@ -238,10 +304,11 @@ def build(name: str, settings: dict[str, str], use: str) -> str:
     return image
 
 
-def stamp(exam: Exam) -> str:
+def stamp(exam: Exam, layout: str) -> str:
     """Changes with everything that goes into a cluster, so an old one is noticed."""
-    folders = ROOT / "images/node", ROOT / "clusters" / exam.cluster
-    code = PREPARE, PROBE, inspect.getsource(rebuild), inspect.getsource(snapshot)
+    folders = ROOT / "images/node", ROOT / "clusters" / layout
+    code = PREPARE, WAY_TO_WORKER, PREPARE_WORKER, ADD, PROBE
+    code += tuple(inspect.getsource(part) for part in (rebuild, snapshot, state))
     return checksum(*folders, exam.node_image, tools("HELM", "YQ"), *code)
 
 
@@ -251,43 +318,40 @@ def stamp(exam: Exam) -> str:
 def ensure(exam: Exam, name: str) -> Host:
     """The cluster with this name. It is reused if it still fits, otherwise a new one is made."""
     host = Host(name)
-    state = host.state()
-    if state and state != "running":
-        say(f"Starting the cluster {name} again.")
-        docker("start", host.container)
-    if state and host.note("stamp") == stamp(exam) and host.answers():
-        return host
-    return rebuild(exam, host)
+    host.wake()
+    if host.note("stamp") != stamp(exam, exam.layout(name)):
+        return rebuild(exam, host)
+    # Somebody may have broken an own cluster on purpose. It is put back before each use, and that shows if it works
+    return host if name in exam.own_hosts or host.answers() else rebuild(exam, host)
 
 
 def ensure_all(exam: Exam, names: list[str]) -> dict[str, Host]:
     """Several clusters, made at the same time."""
     node_image(exam)
     if new := [name for name in names if not Host(name).state()]:
-        check_room(ROOM * len(new))
+        check_room(sum(room(exam, name) for name in new))
     with ThreadPoolExecutor() as pool:
         return dict(zip(names, pool.map(lambda name: ensure(exam, name), names)))
 
 
-def wake(name: str) -> Host | None:
-    """A cluster that is already there, with everything on it. It is never built again."""
+def wake(name: str, broken: bool = False) -> Host | None:
+    """A cluster that is already there, with everything on it. It is never built again. A broken one never gets ready."""
     host = Host(name)
-    state = host.state()
-    if state and state != "running":
-        say(f"Starting the cluster {name} again.")
-        docker("start", host.container)
-    if state:
+    if not host.state():
+        return None
+    host.wake()
+    if not broken:
         host.answers()
-    return host if state else None
+    return host
 
 
 def rebuild(exam: Exam, host: Host) -> Host:
-    layout = ROOT / "clusters" / exam.cluster
+    layout = ROOT / "clusters" / exam.layout(host.name)
     if not (layout / "kind.yaml").is_file():
-        raise Problem(f"There is no cluster layout '{exam.cluster}' in clusters/", exam.path / "exam.yaml")
+        raise Problem(f"There is no cluster layout '{layout.name}' in clusters/", exam.path / "exam.yaml")
     image = node_image(exam)
-    remove(host.container)
-    check_room(ROOM)
+    remove(*host.nodes)
+    check_room(room(exam, host.name))
     say(f"Creating the cluster {host.name}. This takes about two minutes.")
     command = ["kind", "create", "cluster", "--name", host.cluster, "--image", image, "--config", "-"]
     # A file per cluster: kind locks it, and two clusters may start at the same time
@@ -300,8 +364,12 @@ def rebuild(exam: Exam, host: Host) -> Host:
         raise Problem(f"The cluster did not start. {explain(done.stderr)}\nThe full log is in {log.relative_to(ROOT)}")
 
     host.do(PREPARE, env={"HOST": host.name})
-    addons = [p.read_text() for p in sorted(layout.glob("*.yaml")) if p.name != "kind.yaml"]
-    host.do("kubectl apply -f -", stdin="\n---\n".join(addons))
+    for worker in host.nodes[1:]:
+        key = host.do(WAY_TO_WORKER, env={"WORKER": worker})
+        host.do(PREPARE_WORKER, stdin=key, node=worker)
+    for addon in sorted(layout.glob("*.yaml")):  # one after the other, as traefik.yaml needs the types of the Gateway API
+        if addon.name != "kind.yaml":
+            host.do(ADD, stdin=addon.read_text())
     columns = "custom-columns=:.metadata.namespace,:.metadata.name"
     host.do(f"kubectl get deployment -A --no-headers -o {columns} > {NOTES}/deployments")
     with ThreadPoolExecutor() as pool:
@@ -311,7 +379,9 @@ def rebuild(exam: Exam, host: Host) -> Host:
         policies = "yes" if "POLICIES=yes" in probe.result() else "no"
     host.do(f"echo {policies} > {NOTES}/policies")
     snapshot.save_baseline(host)
-    host.do(f"echo {stamp(exam)} > {NOTES}/stamp")  # last, so a cluster that is only half made is never used
+    if host.name in exam.own_hosts:
+        state.save(host)
+    host.do(f"echo {stamp(exam, layout.name)} > {NOTES}/stamp")  # last, so a cluster that is only half made is never used
     return host
 
 
@@ -345,6 +415,26 @@ def free_inotify(needed: int) -> int:
     for handle in opened:
         os.close(handle)
     return len(opened)
+
+
+def room(exam: Exam, name: str) -> int:
+    return ROOM_WITH_WORKER if name in exam.own_hosts else ROOM
+
+
+def free_memory() -> int:
+    """In MB. A container sees the memory of the whole machine, or of the virtual one in which Docker runs."""
+    (available,) = (line.split()[1] for line in read_lines(Path("/proc/meminfo")) if line.startswith("MemAvailable"))
+    return int(available) // 1024
+
+
+def room_for_own(exam: Exam) -> int:
+    """How many own clusters this machine has the memory for, next to the shared ones."""
+
+    def new(names: list[str]) -> list[str]:
+        return [name for name in names if Host(name).state() != "running"]
+
+    more = max(0, free_memory() - SHARED * len(new(exam.hosts))) // OWN
+    return min(len(exam.own_hosts), len(exam.own_hosts) - len(new(exam.own_hosts)) + more)
 
 
 def check_room(needed: int) -> None:

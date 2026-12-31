@@ -1,0 +1,9 @@
+title: Give an operator the right that it lacks
+skills: [operators, rbac]
+namespace: shipyard
+minutes: 9
+docs:
+- https://kubernetes.io/docs/concepts/extend-kubernetes/operator/
+- https://kubernetes.io/docs/reference/access-authn-authz/rbac/
+- https://kubernetes.io/docs/tasks/extend-kubernetes/custom-resources/custom-resource-definitions/
+based_on: [https://github.com/runbook-cloud/sevzero]

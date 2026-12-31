@@ -5,6 +5,11 @@ The exam page uses the fonts Atkinson Hyperlegible Next and Atkinson
 Hyperlegible Mono under the SIL Open Font License 1.1. The copyright
 and the licence are in engine/kubedryrun/static/atkinson-LICENSE.txt.
 
+The clusters use these files of the Kubernetes project, under the
+Apache License 2.0:
+  clusters/single-node/gateway-api.yaml     https://github.com/kubernetes-sigs/gateway-api
+  clusters/single-node/metrics-server.yaml  https://github.com/kubernetes-sigs/metrics-server
+
 Scenarios that build on the work of others name it in their meta.yaml,
 as based_on. Thank you to the authors:
 
@@ -17,3 +22,12 @@ https://github.com/jamesbuckett/ckad-questions
 CKAD-MockExam, Copyright (c) 2025 Petko Samardzhiev, MIT License.
 Its tasks belong to a course by KodeKloud, so only their topics were used.
 https://github.com/PSamardzhiev/CKAD-MockExam
+
+sevzero by the contributors of runbook-cloud, Apache License 2.0
+https://github.com/runbook-cloud/sevzero
+
+seatrials-lab, Copyright (c) 2026 Sea Trials contributors, MIT License
+https://github.com/user-cube/seatrials-lab
+
+kubernetes-dsoxlab-training by Stéphane Robert, CC BY 4.0
+https://github.com/stephrobert/kubernetes-dsoxlab-training

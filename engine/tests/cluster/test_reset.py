@@ -154,13 +154,15 @@ def test_strays_are_listed_and_not_deleted(clean, demo):
     clean.do("kubectl get cm stray")
 
 
-def test_a_blocked_object_in_the_namespace_is_removed_anyway(clean, demo, monkeypatch):
+@pytest.mark.parametrize("space", ["kettle", "kettle-guests"])
+def test_a_blocked_object_in_a_namespace_of_the_task_is_removed_anyway(clean, demo, monkeypatch, space):
     monkeypatch.setattr(reset, "PATIENCE", 20)
     boil = demo("boil-water")
     start(clean, boil)
-    clean.do("kubectl create cm stays; kubectl patch cm stays -p '{\"metadata\":{\"finalizers\":[\"example.com/stay\"]}}'", namespace="kettle")
+    clean.run(f"kubectl create namespace {space}")
+    clean.do("kubectl create cm stays; kubectl patch cm stays -p '{\"metadata\":{\"finalizers\":[\"example.com/stay\"]}}'", namespace=space)
     assert reset.reset_scenario(clean, boil) == []
-    assert clean.run("kubectl -n kettle get cm stays").code == 1
+    assert clean.run(f"kubectl -n {space} get cm stays").code == 1
 
 
 def test_a_reset_that_gets_stuck_asks_instead_of_rebuilding(clean, demo, no_rebuild, monkeypatch):

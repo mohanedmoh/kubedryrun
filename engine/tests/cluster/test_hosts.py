@@ -93,6 +93,88 @@ def test_ingress_and_node_ports_answer_on_the_host(host):
     assert "ingress 200" in out and "node port 200" in out, out
 
 
+def test_a_gateway_answers_on_the_host(host):
+    script = """
+        set -e
+        kubectl create namespace nethost
+        kubectl create deployment web --image=nginx:1.29-alpine
+        kubectl create service clusterip web --tcp=8080:80
+        kubectl apply -f - <<'END'
+apiVersion: gateway.networking.k8s.io/v1
+kind: Gateway
+metadata: {name: web}
+spec:
+  gatewayClassName: traefik
+  listeners: [{name: http, port: 80, protocol: HTTP}]
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata: {name: web}
+spec:
+  parentRefs: [{name: web}]
+  hostnames: [route.nethost.localhost]
+  rules: [{backendRefs: [{name: web, port: 8080}]}]
+END
+        kubectl rollout status deployment/web --timeout=90s
+        kubectl wait gateway/web --for=condition=Programmed --timeout=20s
+        for i in $(seq 20); do curl -sf -o /dev/null http://route.nethost.localhost && break; sleep 0.5; done
+        curl -s -o /dev/null -w 'route %{http_code}\\n' http://route.nethost.localhost"""
+    try:
+        out = host.do(script, namespace="nethost", timeout=150)
+    finally:
+        host.run("kubectl delete namespace nethost --ignore-not-found", timeout=120)
+    assert "route 200" in out, out
+
+
+def test_a_gateway_with_a_host_leaves_ingresses_alone(host):
+    """Traefik 3.8 gives a Gateway for all hosts more weight with every host that another one has."""
+    script = """
+        set -e
+        kubectl create namespace nethost
+        kubectl create deployment web --image=nginx:1.29-alpine
+        kubectl create service clusterip web --tcp=8080:80
+        kubectl create ingress web --class=nginx --rule='nethost.localhost/*=web:8080'
+        kubectl apply -f - <<'END'
+apiVersion: gateway.networking.k8s.io/v1
+kind: Gateway
+metadata: {name: every-host}
+spec:
+  gatewayClassName: traefik
+  listeners: [{name: http, port: 80, protocol: HTTP}]
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: Gateway
+metadata: {name: one-host}
+spec:
+  gatewayClassName: traefik
+  listeners: [{name: http, port: 80, protocol: HTTP, hostname: a-longer-name.nethost.localhost}]
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata: {name: web}
+spec:
+  parentRefs: [{name: every-host}, {name: one-host}]
+  hostnames: [a-longer-name.nethost.localhost]
+  rules: [{backendRefs: [{name: web, port: 8080}]}]
+END
+        kubectl rollout status deployment/web --timeout=90s
+        kubectl wait gateway --all --for=condition=Programmed --timeout=20s
+        for page in a-longer-name.nethost.localhost nethost.localhost; do
+          for i in $(seq 20); do curl -sf -o /dev/null http://$page && break; sleep 0.5; done
+          curl -s -o /dev/null -w "$page %{http_code}\\n" http://$page
+        done"""
+    try:
+        out = host.do(script, namespace="nethost", timeout=150)
+    finally:
+        host.run("kubectl delete namespace nethost --ignore-not-found", timeout=120)
+    assert out.endswith("a-longer-name.nethost.localhost 200\nnethost.localhost 200\n"), out
+
+
+def test_all_tasks_of_an_exam_fit_on_the_node(host):
+    """Kubernetes allows 110 Pods, and all CKA questions at once need 109."""
+    assert int(host.do("kubectl get node -o jsonpath='{.items[0].status.allocatable.pods}'")) == 200
+
+
 def test_network_policies_work_here(host):
     assert host.note("policies") == "yes"
 
@@ -104,6 +186,15 @@ def test_a_stopped_cluster_is_started_again_with_its_work(exam, host):
     host.do("kubectl get --raw /apis/metrics.k8s.io/v1beta1")  # ready means ready, not that it was before the stop
     done = host.run("cat /opt/course/kept; kubectl get configmap kept -o name; kubectl delete configmap kept; rm /opt/course/kept")
     assert done.out.startswith("work\nconfigmap/kept\n"), done
+
+
+def test_no_command_enters_a_cluster_before_it_has_booted(host):
+    """While one of them runs, kind does not start the kubelet."""
+    subprocess.run(["docker", "stop", host.container], check=True, capture_output=True)
+    host.wake()
+    group = host.run("cat /proc/self/cgroup; systemctl is-system-running").out
+    assert host.answers()
+    assert "0::/\n" not in group and "offline" not in group, group
 
 
 def test_an_add_on_that_crashed_too_often_is_started_again_at_once(host):

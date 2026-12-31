@@ -1,5 +1,6 @@
 title: Change a Secret that cannot be changed
 skills: [secrets]
+also: {cka: [application-settings]}
 namespace: bank
 minutes: 7
 docs:

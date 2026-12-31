@@ -1,5 +1,6 @@
 title: Limit what a namespace may use
 skills: [quotas, resource-requirements]
+also: {cka: [scheduling]}
 namespace: university
 minutes: 7
 docs:

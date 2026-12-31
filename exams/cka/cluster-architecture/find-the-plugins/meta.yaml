@@ -1,0 +1,7 @@
+title: Find out what runs below Kubernetes
+skills: [extension-interfaces]
+namespace: observatory
+minutes: 5
+docs:
+- https://kubernetes.io/docs/concepts/extend-kubernetes/compute-storage-net/network-plugins/
+- https://kubernetes.io/docs/tasks/debug/debug-cluster/crictl/

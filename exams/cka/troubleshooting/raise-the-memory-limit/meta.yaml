@@ -1,0 +1,9 @@
+title: Find the container that needs more memory
+skills: [resource-usage]
+also: {ckad: [resource-requirements, debugging]}
+namespace: quarry
+minutes: 5
+starts_broken: true
+docs:
+- https://kubernetes.io/docs/concepts/configuration/manage-resources-containers/
+- https://kubernetes.io/docs/tasks/configure-pod-container/assign-memory-resource/

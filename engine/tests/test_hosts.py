@@ -26,17 +26,17 @@ def repo(tmp_path, monkeypatch):
 )
 def test_the_stamp_changes_with_everything_that_goes_into_a_cluster(repo, exams, file, text):
     exam = load_exam("demo", exams)
-    before = hosts.stamp(exam)
-    assert before == hosts.stamp(exam)
+    before = hosts.stamp(exam, "single-node")
+    assert before == hosts.stamp(exam, "single-node")
     with (repo / file).open("a") as f:
         f.write(text)
-    assert hosts.stamp(exam) != before
+    assert hosts.stamp(exam, "single-node") != before
 
 
 def test_the_stamp_changes_with_the_kubernetes_version(repo, exams, change):
-    before = hosts.stamp(load_exam("demo", exams))
+    before = hosts.stamp(load_exam("demo", exams), "single-node")
     change("demo/exam.yaml", "node:v1.37.0", "node:v1.38.0")
-    assert hosts.stamp(load_exam("demo", exams)) != before
+    assert hosts.stamp(load_exam("demo", exams), "single-node") != before
 
 
 def test_too_few_inotify_instances_are_noticed_before_the_start(monkeypatch):

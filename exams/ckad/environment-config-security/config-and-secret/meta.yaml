@@ -1,5 +1,6 @@
 title: Give an application its settings and its password
 skills: [config-maps, secrets]
+also: {cka: [application-settings]}
 namespace: theatre
 minutes: 8
 docs:

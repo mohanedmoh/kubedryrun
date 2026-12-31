@@ -2,6 +2,7 @@
 
 import sys
 import time
+from collections.abc import Iterable
 from datetime import datetime
 
 from . import Problem, hosts, progress
@@ -9,9 +10,10 @@ from .exams import all_exams, load_exam
 from .grade import Grade, grade
 from .hosts import Host
 from .reset import reset_host
-from .scenarios import Scenario, find, load_scenarios
+from .scenarios import Scenario, counting_for, find
 from .snapshot import checksums, objects
 from .start import start
+from .state import footprint
 
 
 def choose(names: list[str], failed: bool, skill: str | None) -> list[Scenario]:
@@ -19,16 +21,21 @@ def choose(names: list[str], failed: bool, skill: str | None) -> list[Scenario]:
         return [find(name) for name in names]
     exams = [load_exam(key) for key in all_exams()]
     if failed:
-        found = [scenario for exam in exams for scenario in progress.unsolved(exam)]
+        found = once(scenario for exam in exams for scenario in progress.unsolved(exam))
         if not found:
             print("Everything that you tried is solved.")
         return found
     if skill:
-        found = [s for exam in exams for s in load_scenarios(exam, lambda _: None) if skill in s.skills]
+        found = once(s for exam in exams for s in counting_for(exam) if skill in s.skills)
         if not found:
             raise Problem(f"There is no scenario for '{skill}' yet. You could add the first one: ./dryrun new")
         return found
     raise Problem("Say which one: ./dryrun try <name>, or --failed, or --skill <skill>. ./dryrun list shows them all.")
+
+
+def once(scenarios: Iterable[Scenario]) -> list[Scenario]:
+    """Each one as part of its own exam, also if it counts for several. So one cluster is enough for all of them."""
+    return [find(name) for name in dict.fromkeys(scenario.name for scenario in scenarios)]
 
 
 def practise(scenarios: list[Scenario]) -> None:
@@ -44,7 +51,7 @@ def practise(scenarios: list[Scenario]) -> None:
 def one(scenario: Scenario, run: str, last: bool) -> bool:
     """Practises one scenario until the learner has enough. Returns whether to go on with the next one."""
     exam = load_exam(scenario.exam)
-    host = hosts.ensure(exam, exam.hosts[0])
+    host = hosts.ensure(exam, exam.host_for(scenario))
     helped, resets, key = False, 0, "a"
     while key in "ac":
         if key == "a":
@@ -52,14 +59,14 @@ def one(scenario: Scenario, run: str, last: bool) -> bool:
             reset_host(exam, host)
             start(host, scenario)
             leave_question(host, scenario)
-            untouched, seconds = traces(host), 0.0
+            untouched, seconds = traces(host, scenario), 0.0
             print(introduction(scenario))
         begin = time.monotonic()
         host.shell()
         seconds += time.monotonic() - begin
 
         print("\nChecking ...", flush=True)
-        attempted = traces(host) != untouched  # before grading, because a check may create something itself
+        attempted = traces(host, scenario) != untouched  # before grading, because a check may create something itself
         result = grade(host, scenario)
         print(report(scenario, result, seconds, attempted))
         if not result.problem:
@@ -79,20 +86,20 @@ class Practice:
     def __init__(self, scenario: Scenario):
         self.scenario = scenario
         self.exam = load_exam(scenario.exam)
-        self.host = hosts.ensure(self.exam, self.exam.hosts[0])
+        self.host = hosts.ensure(self.exam, self.exam.host_for(scenario))
         self.run, self.helped, self.resets = f"{datetime.now():%Y%m%d-%H%M%S}", False, -1
         self.again()
 
     def again(self) -> None:
         reset_host(self.exam, self.host)
         start(self.host, self.scenario)
-        self.untouched, self.begin = traces(self.host), time.monotonic()
+        self.untouched, self.begin = traces(self.host, self.scenario), time.monotonic()
         self.resets += 1
 
     def check(self) -> tuple[Grade, bool]:
         """The grade, and whether the learner has done something."""
         seconds = round(time.monotonic() - self.begin)
-        attempted = traces(self.host) != self.untouched
+        attempted = traces(self.host, self.scenario) != self.untouched
         result = grade(self.host, self.scenario)
         if not result.problem:
             options = {"attempted": attempted, "help": self.helped, "resets": self.resets}
@@ -156,8 +163,10 @@ def leave_question(host: Host, scenario: Scenario) -> None:
     host.do("cat > ~/question.md", user="candidate", stdin=scenario.question)
 
 
-def traces(host: Host) -> object:
+def traces(host: Host, scenario: Scenario) -> object:
     """Changes as soon as a learner has done something that could count."""
+    if scenario.own_cluster:
+        return footprint(host)
     files = "find /opt/course -type f -exec sha256sum {} +; find /opt/course"
     images = "podman images --format '{{.Repository}}:{{.Tag}} {{.ID}}'"
     return checksums(objects(host)), host.do(files), host.run(images, user="candidate").out

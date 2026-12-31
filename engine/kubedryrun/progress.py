@@ -8,7 +8,7 @@ from typing import NamedTuple
 from . import ROOT, say, store
 from .exams import Exam, all_exams, load_exam
 from .grade import Grade
-from .scenarios import Scenario, load_scenarios
+from .scenarios import Scenario, counting_for
 
 FILE = "results.jsonl"
 
@@ -55,7 +55,7 @@ def fingerprint(scenario: Scenario) -> str:
     total = hashlib.sha256(scenario.namespace.encode())
     for path in sorted(p for p in scenario.path.rglob("*") if p.is_file()):
         name = path.relative_to(scenario.path).as_posix()
-        if name in ("question.md", "check.sh", "setup.sh", "setup.yaml") or name.startswith("files/"):
+        if name in ("question.md", "check.sh", "prepare.sh", "setup.sh", "setup.yaml") or name.startswith("files/"):
             total.update(name.encode() + path.read_bytes())
     return total.hexdigest()[:12]
 
@@ -90,15 +90,16 @@ def standing(scenario: Scenario, found: dict[str, list[dict]]) -> Standing:
 def unsolved(exam: Exam) -> list[Scenario]:
     """What was tried and is not solved without help."""
     found = attempts()
-    everything = [s for s in load_scenarios(exam, lambda _: None) if s.name in found]
+    everything = [s for s in counting_for(exam) if s.name in found]
     return [s for s in everything if standing(s, found).state != "solved" or standing(s, found).changed]
 
 
 def overview(skill: str | None = None) -> str:
     """The scenarios of every exam by domain, each with its last result."""
-    found, lines = attempts(), []
+    found, parts = attempts(), []
     for exam in map(load_exam, all_exams()):
-        scenarios = load_scenarios(exam, lambda _: None)
+        lines: list[str] = []
+        scenarios = counting_for(exam)
         shown = [s for s in scenarios if not skill or skill in s.skills]
         width = max((len(s.name) for s in shown), default=0)
         titles = max((len(s.title) for s in shown), default=0)
@@ -112,7 +113,10 @@ def overview(skill: str | None = None) -> str:
             lines.append(f"\n{domain.title} ({domain.weight}%)")
             lines += [f"  {s.name:<{width}}  {s.title:<{titles}}  {standing(s, found)}" for s in mine]
             lines += [f"  No scenario yet: {text}" for text in missing]
-    return "\n".join(lines).strip("\n")
+        if lines:
+            title = [exam.title] if len(all_exams()) > 1 else []
+            parts.append("\n".join(title + lines).strip("\n"))
+    return "\n\n\n".join(parts)
 
 
 def summary() -> str:
@@ -120,7 +124,7 @@ def summary() -> str:
     found, parts = attempts(), []
     states = ["solved", "partly solved", "not solved", "solved with help", "never tried"]
     for exam in map(load_exam, all_exams()):
-        scenarios = load_scenarios(exam, lambda _: None)
+        scenarios = counting_for(exam)
         now = {s.name: standing(s, found) for s in scenarios}
         solved = sum(n.state == "solved" for n in now.values())
         lines = [f"{exam.title}: {solved} of {len(scenarios)} scenarios solved", ""]

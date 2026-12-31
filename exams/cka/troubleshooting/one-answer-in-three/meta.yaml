@@ -1,0 +1,9 @@
+title: Find out why some requests fail
+skills: [network-trouble]
+also: {ckad: [services]}
+namespace: jazzclub
+minutes: 6
+docs:
+- https://kubernetes.io/docs/concepts/services-networking/service/
+- https://kubernetes.io/docs/tasks/debug/debug-application/debug-service/
+based_on: [https://github.com/runbook-cloud/sevzero]

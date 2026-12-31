@@ -4,3 +4,6 @@ shell=bash
 # "never called" and "cannot be reached": wrong for functions that only a check calls
 disable=SC2317
 disable=SC2329
+
+# "this expands on the client side": that is the reason to write it like this
+disable=SC2029

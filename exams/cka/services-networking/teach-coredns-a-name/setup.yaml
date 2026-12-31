@@ -1,0 +1,10 @@
+apiVersion: v1
+kind: Pod
+metadata:
+  name: visitor
+spec:
+  terminationGracePeriodSeconds: 1
+  containers:
+  - name: visitor
+    image: busybox:1.37
+    command: [sleep, infinity]

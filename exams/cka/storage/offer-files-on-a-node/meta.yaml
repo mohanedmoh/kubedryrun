@@ -1,0 +1,9 @@
+title: Make a volume by hand and keep another one
+skills: [volume-types]
+namespace: vineyard
+minutes: 8
+starts_broken: true
+docs:
+- https://kubernetes.io/docs/concepts/storage/persistent-volumes/
+- https://kubernetes.io/docs/tasks/administer-cluster/change-pv-reclaim-policy/
+- https://kubernetes.io/docs/tutorials/configuration/configure-persistent-volume-storage/

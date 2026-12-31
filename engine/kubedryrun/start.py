@@ -3,13 +3,15 @@
 import json
 import time
 from datetime import UTC, datetime
+from pathlib import Path
 
 from . import ROOT, Problem
 from .data import read_lines
-from .hosts import Host
+from .hosts import Done, Host
 from .scenarios import Scenario
 
 SETTLES = 90  # seconds that the Pods of a setup may take to get ready
+MINUTES = {120: "two", 300: "five", 600: "ten"}
 
 
 def start(host: Host, scenario: Scenario) -> None:
@@ -17,6 +19,8 @@ def start(host: Host, scenario: Scenario) -> None:
     check_policies(host, scenario)
     pull(host, images(scenario))
     space = scenario.namespace
+    if (file := scenario.path / "prepare.sh").is_file():
+        script(host, file, timeout=600)
     host.do(f"""
         set -e
         kubectl create namespace {space}
@@ -31,11 +35,24 @@ def start(host: Host, scenario: Scenario) -> None:
             continue
         if name == "setup.yaml":
             done = host.run("kubectl apply -f -", namespace=space, stdin=file.read_text())
+            if done.code:
+                raise Problem(done.reason, file)
         else:
-            done = host.run("set -eo pipefail\n" + file.read_text(), namespace=space, timeout=120)
-        if done.code:
-            raise Problem(done.reason if done.code != 124 else "took longer than two minutes", file)
-    settle(host, scenario)
+            script(host, file, timeout=120, namespace=space)
+        if name == "setup.yaml" and scenario.own_cluster:
+            settle(host, scenario)  # now, because after setup.sh there may be no API server to ask
+    if not scenario.own_cluster:
+        settle(host, scenario)
+
+
+def script(host: Host, file: Path, timeout: int, **options) -> None:
+    done = host.run("set -eo pipefail\n" + file.read_text(), timeout=timeout, **options)
+    if done.code:
+        raise Problem(why(done, timeout), file)
+
+
+def why(done: Done, timeout: int) -> str:
+    return done.reason if done.code != 124 else f"took longer than {MINUTES[timeout]} minutes"
 
 
 def check_policies(host: Host, scenario: Scenario) -> None:
@@ -95,6 +112,7 @@ def waits_for(item: dict, broken: bool) -> str | None:
             reason = next(filter(None, states), None)
             return f"{what} is not ready" + (f" ({reason})" if reason else "")
         begun = states and not {"ContainerCreating", "PodInitializing"} & set(states)
+        begun = begun or any(holds_up(c["state"]) for c in status.get("initContainerStatuses", []))
         return None if begun or conditions.get("PodScheduled") == "False" else f"{what} is still starting"
 
     if item["kind"] == "DaemonSet":
@@ -108,6 +126,14 @@ def waits_for(item: dict, broken: bool) -> str | None:
         begun = seen and (there >= wanted or conditions.get("ReplicaFailure") == "True")
         return None if begun else f"{what} is still starting"
     return None if seen and there == ready == wanted else f"{what} is not ready"
+
+
+def holds_up(state: dict) -> bool:
+    """An init container that fails or never ends. As long as it does, the others only say PodInitializing."""
+    if "running" in state:
+        return age(state["running"].get("startedAt")) >= 3
+    reason = state.get("waiting", {}).get("reason", "PodInitializing")
+    return state.get("terminated", {}).get("exitCode", 0) != 0 or reason not in ("ContainerCreating", "PodInitializing")
 
 
 def age(moment: str | None) -> float:

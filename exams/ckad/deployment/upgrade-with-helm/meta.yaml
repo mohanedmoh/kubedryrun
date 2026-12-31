@@ -1,5 +1,6 @@
 title: Upgrade a Helm release without losing its settings
 skills: [helm]
+also: {cka: [cluster-packages]}
 namespace: garden
 minutes: 7
 docs:

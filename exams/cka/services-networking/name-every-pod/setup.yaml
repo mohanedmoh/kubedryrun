@@ -1,0 +1,21 @@
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: singers
+spec:
+  serviceName: singers
+  replicas: 3
+  podManagementPolicy: Parallel
+  selector:
+    matchLabels:
+      app: singers
+  template:
+    metadata:
+      labels:
+        app: singers
+    spec:
+      terminationGracePeriodSeconds: 1
+      containers:
+      - name: httpd
+        image: busybox:1.37
+        command: [sh, -c, hostname > /tmp/index.html && exec httpd -f -p 8080 -h /tmp]

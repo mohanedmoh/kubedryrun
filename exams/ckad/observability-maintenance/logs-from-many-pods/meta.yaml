@@ -1,5 +1,6 @@
 title: Collect messages from many Pods
 skills: [logs]
+also: {cka: [container-output]}
 namespace: weather
 minutes: 5
 docs:

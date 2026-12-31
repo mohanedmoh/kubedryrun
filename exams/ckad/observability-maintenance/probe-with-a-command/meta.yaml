@@ -1,5 +1,6 @@
 title: Watch an application that has no web page
 skills: [probes]
+also: {cka: [self-healing]}
 namespace: aqueduct
 minutes: 7
 docs:

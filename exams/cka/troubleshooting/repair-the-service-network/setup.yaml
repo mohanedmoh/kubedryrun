@@ -1,0 +1,39 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: tanks
+spec:
+  selector:
+    matchLabels:
+      app: tanks
+  template:
+    metadata:
+      labels:
+        app: tanks
+    spec:
+      terminationGracePeriodSeconds: 1
+      containers:
+      - name: httpd
+        image: busybox:1.37
+        command: [sh, -c, "mkdir /www && echo 'All tanks are full' > /www/index.html && exec httpd -f -p 80 -h /www"]
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: tanks
+spec:
+  selector:
+    app: tanks
+  ports:
+  - port: 80
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: engineer
+spec:
+  terminationGracePeriodSeconds: 1
+  containers:
+  - name: shell
+    image: busybox:1.37
+    command: [sleep, infinity]

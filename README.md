@@ -1,10 +1,10 @@
 # kubedryrun
 
-Practice exams for the Certified Kubernetes Application Developer (CKAD), on your own machine. Every question has a solution, and both are tested on a real cluster before the question is added.
+Practice exams for the Certified Kubernetes Application Developer (CKAD) and the Certified Kubernetes Administrator (CKA), on your own machine. Every question has a solution, and both are tested on a real cluster before the question is added.
 
 An exam opens in your browser: the question on the left, a terminal on the right, and a clock. At the end you get a score by the official weights and the reason for every lost point. You can also practise single questions, in the browser or in your own terminal.
 
-There are 41 questions so far, at least one for every skill in the official curriculum. An exam takes 16 of them and starts with those that you have not tried, so a second exam repeats one at most. [Yours](#add-a-question) could be the next one.
+There are 81 questions so far, and 34 of them count for both exams: the CKAD has 50 to choose from, the CKA 65. Every skill in the two official curricula has at least one. An exam takes 16 questions and starts with those that you have not tried. [Yours](#add-a-question) could be the next one.
 
 ⭐ **If kubedryrun is useful to you, [star it on GitHub](https://github.com/mohanedmoh/kubedryrun).** It helps other people find it, and any of them can add a question.
 
@@ -17,14 +17,18 @@ You only need [Docker](https://docs.docker.com/get-docker/). Everything else run
 ```sh
 git clone https://github.com/mohanedmoh/kubedryrun
 cd kubedryrun
-./dryrun exam
+./dryrun exam ckad
 ```
 
-The first start downloads the images and creates two clusters, which takes a few minutes. Then `./dryrun` prints an address for your browser, and the clock starts. As in the real exam, every task names a host, and you go there with `ssh`.
+For the CKA, it is `./dryrun exam cka`.
+
+The first start downloads the images and creates the clusters. That takes a few minutes for the CKAD, and up to ten for the CKA. Then `./dryrun` prints an address for your browser, and the clock starts. As in the real exam, every task names a host, and you go there with `ssh`.
 
 If kubedryrun runs on another machine, forward the port in that address to your own, for example with `ssh -L 49153:localhost:49153 <machine>`.
 
 Ctrl+C closes the page and stops the clock. `./dryrun exam` goes on where you stopped, with all your work still there.
+
+In the CKA, up to three tasks are about a cluster that is broken: a node that is not ready, an API server that does not answer, a backup of etcd. Each of them has a cluster of its own with a second machine, and `ssh worker` takes you there. If you reset such a task, its whole cluster is put back within half a minute.
 
 ## Practise one question
 
@@ -70,6 +74,7 @@ Checking ...
 ./dryrun new <exam>/<domain>/<name>  create a working scenario to edit
 ./dryrun test [name...]              prove that the checks fail before the solution and pass after it
 ./dryrun test --together [name...]   prove that they work on one cluster at the same time, as in an exam
+./dryrun test [--together] <exam>    the same for all scenarios that count for an exam
 ./dryrun lint [name...]              quick checks of scenarios, needs no cluster
 ./dryrun try <name>                  solve it in a shell, and get it graded
 ./dryrun try --failed                everything that you tried but did not solve
@@ -92,9 +97,15 @@ A question is a folder with a few small files. `./dryrun new` creates one that a
 
 [docs/adding-a-scenario.md](docs/adding-a-scenario.md) shows this with an example to type along. [CONTRIBUTING.md](CONTRIBUTING.md) has the rest.
 
+## More to practise
+
+Many other people share questions and labs for the CKA. We compared 479 repositories, and [docs/other-cka-repos.md](docs/other-cka-repos.md) thanks those that we can recommend looking at, with their licences.
+
 ## Your machine
 
-Practising needs one cluster, with about 1 GB of memory and 3 GB of disk space. An exam needs two clusters, and about 2.5 GB of memory. It was tested on Linux only. macOS and Windows with WSL2 should work, because everything runs in Docker, but nobody has confirmed it yet. If you try it there, please tell us in an issue.
+Practising needs one cluster, with about 1 GB of memory and 3 GB of disk space. An exam for the CKAD needs two clusters, with about 2.5 GB of memory and 5 GB of disk space. An exam for the CKA has up to four clusters, and needs about 4.5 GB of memory and 9 GB of disk space for all of them. If your machine has less memory to spare, it gets fewer tasks about a broken cluster.
+
+kubedryrun was tested on Linux only. macOS and Windows with WSL2 should work, because everything runs in Docker, but nobody has confirmed it yet. If you try it there, please tell us in an issue.
 
 kubedryrun leaves your `~/.kube/config`, your other clusters and your other containers alone. It does need control over Docker, and the clusters are privileged containers. [SECURITY.md](SECURITY.md) explains what that means.
 
@@ -102,7 +113,9 @@ If a cluster does not start because of too few inotify instances, `./dryrun` pri
 
 ## How it differs from the real exam
 
-The questions follow the [official curriculum](https://github.com/cncf/curriculum) and the Kubernetes version of the exam, but none of them comes from a real exam. The real one runs in a remote desktop, which this project does not copy. It also has no button to start a task again, as far as we know. Here it has one. Ingress is served by Traefik, because ingress-nginx was retired in March 2026.
+The questions follow the [official curriculum](https://github.com/cncf/curriculum) and the Kubernetes version of the exam, but none of them comes from a real exam.
+
+The real exam runs in a remote desktop, which this project does not copy. As far as we know, it has no button to start a task again. Here it has one. In the real CKA you return to the first machine before you go to another one, while here `ssh worker` also works from the host of the task. Ingress is served by Traefik, because ingress-nginx was retired in March 2026.
 
 ## Remove it
 
@@ -115,8 +128,17 @@ Then delete the folder.
 
 ## Thanks
 
-Some of the questions build on collections that others have made and shared. Thank you to Dimitris-Ilias Gkanatsios for [CKAD-exercises](https://github.com/dgkanatsios/CKAD-exercises), to James Buckett for [ckad-questions](https://github.com/jamesbuckett/ckad-questions) and to Petko Samardzhiev for [CKAD-MockExam](https://github.com/PSamardzhiev/CKAD-MockExam). [NOTICE](NOTICE) has their licences, and the solution of a question links to its source.
+Some of the questions build on collections that others have made and shared. Thank you to
+
+- Dimitris-Ilias Gkanatsios for [CKAD-exercises](https://github.com/dgkanatsios/CKAD-exercises)
+- James Buckett for [ckad-questions](https://github.com/jamesbuckett/ckad-questions)
+- Petko Samardzhiev for [CKAD-MockExam](https://github.com/PSamardzhiev/CKAD-MockExam)
+- the contributors of [sevzero](https://github.com/runbook-cloud/sevzero)
+- the contributors of [seatrials-lab](https://github.com/user-cube/seatrials-lab)
+- Stéphane Robert for [kubernetes-dsoxlab-training](https://github.com/stephrobert/kubernetes-dsoxlab-training)
+
+[NOTICE](NOTICE) has their licences, and the solution of a question links to its source.
 
 ## Licence
 
-[Apache-2.0](LICENSE). kubedryrun is not affiliated with or endorsed by the Linux Foundation or the CNCF. CKAD and Kubernetes are trademarks of the Linux Foundation.
+[Apache-2.0](LICENSE). kubedryrun is not affiliated with or endorsed by the Linux Foundation or the CNCF. CKAD, CKA and Kubernetes are trademarks of the Linux Foundation.

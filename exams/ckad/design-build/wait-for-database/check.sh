@@ -1,11 +1,13 @@
 pod() { kubectl get pod -l app=catalogue --field-selector status.phase=Running -o json; }
 never_crashed() {
-  local found
+  local crashes began
   ready deployment/catalogue
   prints 'the catalogue is open' kubectl logs deployment/catalogue -c catalogue
   prints 'nc -z -w 2 books-db 6379' kubectl get deployment catalogue -o jsonpath='{.spec.template.spec.containers[0].command}'
-  found=$(pod | jq -r '.items[0].status.containerStatuses[0].restartCount')
-  [[ $found == 0 ]] || { echo "the container catalogue has crashed $found times"; return 1; }
+  # When the machine itself starts again, the network comes later than the Pods. What crashes then does not count
+  began=$(($(date +%s) - $(ps -o etimes= -p 1)))
+  crashes=$(pod | jq --argjson began "$began" '.items[0] | select(.metadata.creationTimestamp | fromdate > $began) | .status.containerStatuses[0].restartCount')
+  ((${crashes:-0} == 0)) || { echo "the container catalogue has crashed $crashes times"; return 1; }
 }
 waited_first() {
   never_crashed

@@ -1,0 +1,24 @@
+apiVersion: v1
+kind: Pod
+metadata:
+  name: tickets
+spec:
+  terminationGracePeriodSeconds: 1
+  initContainers:
+  - name: first-ticket
+    image: busybox:1.37
+    command: [sh, -c, "[ -s /data/ticket ] || echo $((RANDOM + 10000)) > /data/ticket"]
+    volumeMounts:
+    - name: data
+      mountPath: /data
+  containers:
+  - name: machine
+    image: registry.k8s.io/pause:3.10
+    securityContext:
+      runAsUser: 0
+    volumeMounts:
+    - name: data
+      mountPath: /data
+  volumes:
+  - name: data
+    emptyDir: {}

@@ -23,6 +23,9 @@ ORIGINAL = {
         (Name("rbac.authorization.k8s.io", "ClusterRole", "", "teapot"), False),
         (Name("rbac.authorization.k8s.io", "ClusterRole", "", "green-tea"), False),
         (Name("", "ConfigMap", "cups", "tea"), False),  # in the namespace of another task
+        (Name("", "Namespace", "", "tea-guests"), True),
+        (Name("", "ConfigMap", "tea-guests", "water"), True),  # a second namespace of the same task
+        (Name("", "ConfigMap", "teapot", "water"), False),
     ],
 )
 def test_what_belongs_to_a_scenario(name, mine):
@@ -37,6 +40,7 @@ def test_an_object_of_the_original_cluster_never_belongs_to_a_scenario():
 def test_a_volume_belongs_to_the_scenario_of_its_claim():
     volume = Name("", "PersistentVolume", "", "pvc-1")
     assert reset.belongs(volume, {"spec": {"claimRef": {"namespace": "tea"}}}, "tea", ORIGINAL)
+    assert reset.belongs(volume, {"spec": {"claimRef": {"namespace": "tea-guests"}}}, "tea", ORIGINAL)
     assert not reset.belongs(volume, {"spec": {"claimRef": {"namespace": "cups"}}}, "tea", ORIGINAL)
 
 

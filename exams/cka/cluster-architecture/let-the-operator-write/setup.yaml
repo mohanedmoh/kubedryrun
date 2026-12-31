@@ -1,0 +1,114 @@
+apiVersion: apiextensions.k8s.io/v1
+kind: CustomResourceDefinition
+metadata:
+  name: voyages.shipyard.example.com
+spec:
+  group: shipyard.example.com
+  scope: Namespaced
+  names:
+    kind: Voyage
+    singular: voyage
+    plural: voyages
+  versions:
+  - name: v1
+    served: true
+    storage: true
+    subresources:
+      status: {}
+    additionalPrinterColumns:
+    - name: Destination
+      type: string
+      jsonPath: .spec.destination
+    - name: Phase
+      type: string
+      jsonPath: .status.phase
+    schema:
+      openAPIV3Schema:
+        type: object
+        required: [spec]
+        properties:
+          spec:
+            type: object
+            required: [destination]
+            properties:
+              destination:
+                type: string
+          status:
+            type: object
+            properties:
+              phase:
+                type: string
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: harbour-master
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: harbour-master
+rules:
+- apiGroups: [shipyard.example.com]
+  resources: [voyages]
+  verbs: [get, list, watch]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: harbour-master
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: harbour-master
+subjects:
+- kind: ServiceAccount
+  name: harbour-master
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: harbour-master
+data:
+  operator.sh: |
+    # A very small operator: every two seconds it gives each Voyage its phase
+    account=/var/run/secrets/kubernetes.io/serviceaccount
+    voyages=https://kubernetes.default.svc/apis/shipyard.example.com/v1/namespaces/$(cat $account/namespace)/voyages
+    api() {
+      curl --silent --max-time 5 --cacert $account/ca.crt --header "Authorization: Bearer $(cat $account/token)" "$@"
+    }
+    while true; do
+      for name in $(api "$voyages" | tr -d '\n' | grep -oE '"name": *"[^"]+"' | cut -d '"' -f 4 | sort -u); do
+        answer=$(api --request PATCH "$voyages/$name/status" --header 'Content-Type: application/merge-patch+json' \
+          --data '{"status": {"phase": "ReadyToSail"}}' | grep -oE '"message": *"([^"\\]|\\.)*"')
+        echo "$name: ${answer:-the phase is written}"
+      done
+      sleep 2
+    done
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: harbour-master
+spec:
+  selector:
+    matchLabels:
+      app: harbour-master
+  template:
+    metadata:
+      labels:
+        app: harbour-master
+    spec:
+      serviceAccountName: harbour-master
+      terminationGracePeriodSeconds: 1
+      containers:
+      - name: operator
+        image: nginx:1.29-alpine
+        command: [sh, /etc/operator/operator.sh]
+        volumeMounts:
+        - name: script
+          mountPath: /etc/operator
+      volumes:
+      - name: script
+        configMap:
+          name: harbour-master

@@ -1,0 +1,9 @@
+title: Run one Pod on every node
+skills: [self-healing]
+namespace: watchtower
+minutes: 7
+own_cluster: true
+docs:
+- https://kubernetes.io/docs/concepts/workloads/controllers/daemonset/
+- https://kubernetes.io/docs/tasks/manage-daemon/update-daemon-set/
+based_on: [https://github.com/stephrobert/kubernetes-dsoxlab-training]

@@ -3,6 +3,7 @@
 import hashlib
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
+from itertools import cycle
 
 from .exams import Exam
 from .grade import Grade
@@ -39,6 +40,8 @@ def pick(exam: Exam, scenarios: list[Scenario], tried: Mapping[str, str], seed: 
 
     # What was never tried comes first, then what was tried longest ago. Chance decides about the rest.
     waiting = sorted(scenarios, key=lambda s: (tried.get(s.name, ""), dice("pick")(s)))
+    own = best([s for s in waiting if s.own_cluster], len(exam.own_hosts), [])
+    waiting = [s for s in waiting if not s.own_cluster or s in own]
     chosen: list[Scenario] = []
     for domain, wanted in split(exam, count).items():
         chosen += best([s for s in waiting if s.domain == domain], wanted, chosen)
@@ -46,7 +49,8 @@ def pick(exam: Exam, scenarios: list[Scenario], tried: Mapping[str, str], seed: 
     chosen += best([s for s in waiting if s not in chosen], count - len(chosen), chosen)
 
     chosen.sort(key=dice("order"))
-    return [Task(n + 1, exam.hosts[n % len(exam.hosts)], scenario) for n, scenario in enumerate(chosen)]
+    shared, single = cycle(exam.hosts), iter(exam.own_hosts)
+    return [Task(n, next(single if s.own_cluster else shared), s) for n, s in enumerate(chosen, 1)]
 
 
 def best(waiting: list[Scenario], wanted: int, chosen: list[Scenario]) -> list[Scenario]:

@@ -1,0 +1,8 @@
+title: Send some visitors to a new version
+skills: [gateway-api]
+namespace: skatepark
+minutes: 7
+docs:
+- https://kubernetes.io/docs/concepts/services-networking/gateway/
+- https://gateway-api.sigs.k8s.io/guides/user-guides/traffic-splitting/
+based_on: [https://github.com/runbook-cloud/sevzero]

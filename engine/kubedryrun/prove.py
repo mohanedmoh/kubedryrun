@@ -10,11 +10,12 @@ from .hosts import Host
 from .reset import belongs, clear_host, reset_host, reset_scenario
 from .scenarios import Scenario
 from .snapshot import baseline, checksums, objects
-from .start import start
+from .start import settle, start, why
 
 
 # Seconds that checks may wait. A wrong answer gets as long as in a real grading, a solution on a slow machine longer.
-SOLUTION, WRONG = 20, 10
+# After a restart all of them begin again at the same time.
+SOLUTION, WRONG, RESTARTED = 20, 10, 60
 
 
 class Step(NamedTuple):
@@ -26,36 +27,52 @@ class Step(NamedTuple):
 def prove(exam: Exam, host: Host, scenario: Scenario) -> Iterator[Step]:
     reset_host(exam, host)
     start(host, scenario)
-    yield untouched(grade(host, scenario, wait=0), damage(host, scenario))
+    own = scenario.own_cluster  # it may change everything there
+    yield untouched(grade(host, scenario, wait=0), "" if own else damage(host, scenario))
     answers = [*scenario.solutions, *scenario.wrong]
     for file in answers:
         if file is not answers[0]:
-            clear_host(host)
+            reset_host(exam, host) if own else clear_host(host)
             start(host, scenario)
-        done = host.run(f"set -e\n{file.read_text()}", user="candidate", timeout=120)
-        harm = damage(host, scenario, strays=file in scenario.wrong)
+        limit = 300 if own else 120
+        done = host.run(f"set -e\n{file.read_text()}", user="candidate", timeout=limit)
+        harm = "" if own else damage(host, scenario, strays=file in scenario.wrong)
         if harm:
             yield Step(False, file.name, harm)
         elif done.code:
-            yield Step(False, file.name, f"stopped: {done.reason if done.code != 124 else 'took longer than two minutes'}")
+            yield Step(False, file.name, f"stopped: {why(done, limit)}")
         else:
             wait = WRONG if file in scenario.wrong else SOLUTION
             yield judge(file, grade(host, scenario, wait))
         if harm and harm.startswith("changed"):
             return  # the next run gets a new cluster
+    if own:
+        same = reset_host(exam, host) == "clean"
+        yield Step(same, "cluster works again", "" if same else "only a new one did, so a reset takes much longer")
+        return
     left = clear_host(host)
     yield Step(not left, "cluster is clean again", ", ".join(left))
 
 
 def together(exam: Exam, host: Host, scenarios: list[Scenario]) -> Iterator[Step]:
-    """Proves that the tasks of an exam do not get in each other's way, also when one of them is reset."""
+    """Proves that the tasks of an exam do not get in each other's way, also when one of them is reset.
+
+    An exam can be stopped and goes on later, so the cluster starts again before the solutions and after them.
+    """
     reset_host(exam, host)
     for scenario in scenarios:
         start(host, scenario)
+    host.restart()
+    for scenario in scenarios:
+        settle(host, scenario)
     yield total("untouched cluster", grade_all(host, scenarios, wait=0), lambda s, g: g.points == 0)
     for scenario in scenarios:
-        host.do(f"set -e\n{scenario.solutions[0].read_text()}", user="candidate", timeout=120)
+        done = host.run(f"set -e\n{scenario.solutions[0].read_text()}", user="candidate", timeout=120)
+        if done.code:
+            yield Step(False, scenario.name, f"stopped: {why(done, 120)}")
     yield total("all solutions", grade_all(host, scenarios, SOLUTION), lambda s, g: g.full)
+    host.restart()
+    yield total("after a restart", grade_all(host, scenarios, RESTARTED), lambda s, g: g.full)
 
     for again in scenarios:
         spaces = [s.namespace for s in scenarios if s is not again]
