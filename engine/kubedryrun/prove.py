@@ -10,11 +10,12 @@ from .hosts import Host
 from .reset import belongs, clear_host, reset_host, reset_scenario
 from .scenarios import Scenario
 from .snapshot import baseline, checksums, objects
-from .start import start, why
+from .start import settle, start, why
 
 
 # Seconds that checks may wait. A wrong answer gets as long as in a real grading, a solution on a slow machine longer.
-SOLUTION, WRONG = 20, 10
+# After a restart all of them begin again at the same time.
+SOLUTION, WRONG, RESTARTED = 20, 10, 60
 
 
 class Step(NamedTuple):
@@ -54,14 +55,24 @@ def prove(exam: Exam, host: Host, scenario: Scenario) -> Iterator[Step]:
 
 
 def together(exam: Exam, host: Host, scenarios: list[Scenario]) -> Iterator[Step]:
-    """Proves that the tasks of an exam do not get in each other's way, also when one of them is reset."""
+    """Proves that the tasks of an exam do not get in each other's way, also when one of them is reset.
+
+    An exam can be stopped and goes on later, so the cluster starts again before the solutions and after them.
+    """
     reset_host(exam, host)
     for scenario in scenarios:
         start(host, scenario)
+    host.restart()
+    for scenario in scenarios:
+        settle(host, scenario)
     yield total("untouched cluster", grade_all(host, scenarios, wait=0), lambda s, g: g.points == 0)
     for scenario in scenarios:
-        host.do(f"set -e\n{scenario.solutions[0].read_text()}", user="candidate", timeout=120)
+        done = host.run(f"set -e\n{scenario.solutions[0].read_text()}", user="candidate", timeout=120)
+        if done.code:
+            yield Step(False, scenario.name, f"stopped: {why(done, 120)}")
     yield total("all solutions", grade_all(host, scenarios, SOLUTION), lambda s, g: g.full)
+    host.restart()
+    yield total("after a restart", grade_all(host, scenarios, RESTARTED), lambda s, g: g.full)
 
     for again in scenarios:
         spaces = [s.namespace for s in scenarios if s is not again]

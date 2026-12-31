@@ -211,6 +211,12 @@ class Host:
         self.boot()
         return True
 
+    def restart(self) -> None:
+        """What happens to a cluster when the computer starts again."""
+        docker("stop", "-t", "30", *self.nodes)
+        self.wake()
+        self.answers()
+
     def boot(self) -> None:
         """Waits until systemd runs on all nodes. kind does not start the kubelet while a command that came earlier runs."""
         for node in self.nodes:

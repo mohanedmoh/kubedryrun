@@ -176,6 +176,8 @@ Slow downloads, such as a program that the question needs, belong in a file `pre
 
 A question may ask the learner to create the namespace. In that case remove it in `setup.sh` with `kubectl delete namespace <namespace>`.
 
+An exam can be stopped and goes on later, also after a restart of the computer. Then all containers start again, and what your question needs must still be there. Keep it in a volume: an `emptyDir` stays, and the files of the container itself and anything that a script has started with `kubectl exec` are gone. Init containers run again too, so let them leave alone what is already there. A check must not compare an answer with something that changes in a restart, such as the IP address of a Pod or its number of restarts. An application can also crash once after a restart, because the network comes back later than the Pods. If a check counts crashes, it should do so only in a Pod that is younger than the machine, as `wait-for-database` does. Try it with `./dryrun test --together <name>`: the cluster starts again before the solution and once more after it.
+
 Pods that ignore the stop signal, such as a shell with an endless loop, take 30 seconds to go away. During that time a check may still see the old Pod. Set `terminationGracePeriodSeconds: 1` for them.
 
 ## Questions that break their cluster

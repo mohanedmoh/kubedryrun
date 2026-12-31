@@ -104,8 +104,28 @@ def test_all_scenarios_work_next_to_each_other(exam, host, demo):
     assert [(step.ok, step.name, step.text) for step in proving.together(exam, host, scenarios)] == [
         (True, "untouched cluster", "0 of 13 points"),
         (True, "all solutions", "13 of 13 points"),
+        (True, "after a restart", "13 of 13 points"),
         (True, "reset boil-water", "0 of 4 points, the others keep theirs"),
         (True, "reset pour-water", "0 of 4 points, the others keep theirs"),
         (True, "reset serve-tea", "0 of 5 points, the others keep theirs"),
         (True, "cluster is clean again", ""),
+    ]
+
+
+def test_a_task_that_a_restart_spoils_is_rejected(exam, host, exams):
+    """An exam goes on after the computer has started again. The water is only in a container, and the cup counts restarts."""
+    (exams / POUR / "setup.sh").write_text("kubectl run can --image=busybox:1.37 -- sleep infinity\n"
+        "kubectl wait pod can --for=condition=Ready --timeout=60s\nkubectl exec can -- touch /tmp/water\n")  # fmt: skip
+    (exams / POUR / "solution.sh").write_text("kubectl -n pouring exec can -- ls /tmp/water > /opt/course/pouring/litres.txt\n")
+    (exams / SERVE / "check.sh").write_text("check 5 'The cup is new' field pod/cup '{.status.containerStatuses[0].restartCount}' 0\n")
+    found = []
+    for step in proving.together(exam, host, [find(path, exams) for path in (POUR, SERVE)]):
+        found.append((step.ok, step.name, step.text.split("\n")[0].split(":")[0]))
+        if step.name == "after a restart":
+            break
+    assert found == [
+        (True, "untouched cluster", "0 of 9 points"),
+        (False, "pour-water", "stopped"),
+        (False, "all solutions", "5 of 9 points"),
+        (False, "after a restart", "0 of 9 points"),
     ]
