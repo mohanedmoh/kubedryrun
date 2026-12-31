@@ -77,7 +77,7 @@ tar -xf {SAVED}/files.tar etc
 systemctl daemon-reload
 {STOP}
 grep -o ' /var/lib/kubelet/pods/[^ ]*' /proc/mounts | xargs -r umount
-rm -rf /var/lib/kubelet /var/lib/etcd/*
+rm -rf /var/lib/kubelet /var/lib/etcd/* /var/log/pods/* /var/log/containers/*
 ls var/lib | sort | comm -23 - {SAVED}/lib | sed 's|^|/var/lib/|' | xargs -r -d '\\n' rm -rf
 tar -xf {SAVED}/files.tar var
 [ ! -d {SAVED}/bin ] || cp -a --remove-destination {SAVED}/bin/. usr/bin/

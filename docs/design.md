@@ -145,7 +145,7 @@ The state is a tar archive on each node, with `/etc`, `/var/lib/etcd` and `/var/
 
 Programs are not in the archive, because they are big and hardly any task replaces them. The one about an upgrade does, so it keeps the old ones in `/var/lib/kubedryrun/bin`, and the engine puts back what it finds there. That upgrade goes from one patch version to the next: it has the same steps as a bigger one, and needs no second node image.
 
-A cluster from a saved state believes that all its Pods are ready, because etcd says so. The engine only trusts what is newer: a sign of life from every node, and a new start of every container.
+A cluster from a saved state believes that all its Pods are ready, because etcd says so. The engine only trusts what is newer: a sign of life from every node, and a new start of every container. The logs of the earlier Pods are removed. Otherwise a second try would find the errors of the first one in them.
 
 Only the machine must be there for a grade. If the API server is down, the checks that need it fail, because that can be the very thing that the learner should have repaired.
 
