@@ -1,0 +1,8 @@
+title: Act when a container starts and stops
+skills: [self-healing]
+also: {ckad: [workloads]}
+namespace: playhouse
+minutes: 6
+docs:
+- https://kubernetes.io/docs/concepts/containers/container-lifecycle-hooks/
+- https://kubernetes.io/docs/tasks/configure-pod-container/attach-handler-lifecycle-event/

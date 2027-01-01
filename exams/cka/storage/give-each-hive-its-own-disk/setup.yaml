@@ -1,0 +1,8 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: hives
+spec:
+  clusterIP: None
+  selector:
+    app: hive
