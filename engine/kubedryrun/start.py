@@ -72,8 +72,9 @@ def images(scenario: Scenario) -> list[str]:
 
 
 def pull(host: Host, images: list[str]) -> None:
-    """Done before the setup, so a slow download cannot make a check fail."""
-    script = 'for i in "$@"; do (crictl inspecti -q "$i" >/dev/null 2>&1 || crictl pull "$i" >/dev/null) & done; '
+    """Done before the setup, so a slow download cannot make a check fail. A failed download is tried again."""
+    again = 'crictl pull "$i" >/dev/null || { sleep 5; crictl pull "$i" >/dev/null; } || { sleep 15; crictl pull "$i" >/dev/null; }'
+    script = f'for i in "$@"; do (crictl inspecti -q "$i" >/dev/null 2>&1 || {again}) & done; '
     script += 'for job in $(jobs -p); do wait "$job" || exit 1; done'
     if images:
         host.do(f"set -- {' '.join(images)}\n{script}", timeout=600)
