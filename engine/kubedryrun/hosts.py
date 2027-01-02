@@ -44,6 +44,7 @@ set -eu
 mkdir -p {NOTES} /opt/course
 echo "$HOST" > {NOTES}/name
 for home in /root /etc/skel; do install -D -m 600 {ADMIN} $home/.kube/config; done
+rm -f /etc/skel/.bash_logout # it clears the screen, also the one of the learner's own terminal
 {NEW_HOME}
 # The cluster deletes this token by itself after a day, which would look like somebody's change.
 kubectl -n kube-system delete secret bootstrap-token-abcdef --ignore-not-found
@@ -68,6 +69,7 @@ PREPARE_WORKER = f"""
 set -eu
 mkdir -p {NOTES}
 echo worker > {NOTES}/name
+rm -f /home/candidate/.bash_logout
 cat > /etc/ssh/candidate_keys
 """
 
