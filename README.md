@@ -97,6 +97,8 @@ A question is a folder with a few small files. `./dryrun new` creates one that a
 
 [docs/adding-a-scenario.md](docs/adding-a-scenario.md) shows this with an example to type along. [CONTRIBUTING.md](CONTRIBUTING.md) has the rest.
 
+Do you have a question or an idea? Write it in the [discussions](https://github.com/mohanedmoh/kubedryrun/discussions).
+
 ## More to practise
 
 Many other people share questions and labs. We compared 479 repositories about the CKA and 725 about the CKS. [docs/other-cka-repos.md](docs/other-cka-repos.md) and [docs/other-cks-repos.md](docs/other-cks-repos.md) thank those that we can recommend looking at, with their licences.
