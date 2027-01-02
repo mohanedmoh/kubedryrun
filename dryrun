@@ -32,7 +32,7 @@ report() { # what is wrong, what to do
 doctor=no limit=''
 if [ "${1:-}" = doctor ]; then
   doctor=yes patience=${KUBEDRYRUN_PATIENCE:-20} client=''
-  version=unknown
+  version=$(cat "$repo/.installed-release" 2>/dev/null) || version=unknown # install.sh writes this file
   [ ! -e "$repo/.git" ] || version=$(git --no-optional-locks -C "$repo" describe --tags --always --dirty 2>/dev/null) ||
     version=unknown
   system=$(uname -s)

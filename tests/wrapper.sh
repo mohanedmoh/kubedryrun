@@ -182,6 +182,12 @@ is 0 "$code"; has "[run]" "$log"; has "[/var/run/docker.sock:/var/run/docker.soc
 has "[KUBEDRYRUN_CLIENT=29.1.0]" "$log"; has "[KUBEDRYRUN_HOST=Linux x86_64]" "$log"; has "[doctor]" "$log"
 hasnt "[--name]" "$log"; hasnt "[--network]" "$log"; hasnt "[rm] [kubedryrun" "$log"; hasnt "[-p]" "$log"
 
+test_that "doctor knows the version that install.sh has put there"
+echo v9.8.7 > "$repo/.installed-release"
+dry -- doctor
+has "[KUBEDRYRUN_VERSION=v9.8.7]" "$log"
+rm "$repo/.installed-release"
+
 test_that "doctor tells the engine the free disk space of a Mac"
 dry SYSTEM=Darwin HOME=/ -- doctor
 has "[KUBEDRYRUN_HOST=macOS x86_64]" "$log"; has "[KUBEDRYRUN_HOST_DISK=2048]" "$log"
