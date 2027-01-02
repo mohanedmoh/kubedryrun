@@ -5,6 +5,7 @@ import hashlib
 import inspect
 import io
 import os
+import re
 import subprocess
 import tarfile
 import time
@@ -31,6 +32,24 @@ MORE_INOTIFY = (
     "Raise the limit until the next restart of this machine with:\n"
     "  docker run --rm --privileged busybox:1.37 sysctl -w fs.inotify.max_user_instances=512"
 )
+
+# What a failed download of an image usually means. Docker and containerd word these errors, not we.
+# Nothing here is about "docker login", because no download in this file uses the login of the learner.
+DOWNLOADS = [
+    (
+        r"toomanyrequests|429 too many requests|pull rate limit",
+        "The registry allows no more downloads from your address for now. Wait a few hours and try again.",
+    ),
+    (
+        r"x509:|certificate problem|certificate_verify_failed|certificate signed by unknown authority",
+        "The certificate of the server is not trusted. A company proxy or traffic inspection is the likely reason.",
+    ),
+    (
+        r"no such host|could not resolve|temporary failure (in name resolution|resolving)|bad address|i/o timeout"
+        r"|deadline ?exceeded|tls handshake timeout|network is unreachable|connection (refused|reset by peer)",
+        "The server could not be reached. Check your internet connection and try again.",
+    ),
+]
 
 # Gives the candidate a fresh home folder. The folder itself stays, because a shell may be in it.
 NEW_HOME = """
@@ -296,12 +315,27 @@ def build(name: str, settings: dict[str, str], use: str) -> str:
         say(f"Preparing the image for {use}. This is only needed once per version.")
         recorded = dict(line.split() for line in read_lines(LOCK))
         ready = f"{versions()['REGISTRY']}/{PREFIX}{name}@{recorded.get(image)}"
-        if image in recorded and docker("pull", "-q", ready, check=False):
+        if image in recorded and download(ready):
             docker("tag", ready, image)
         else:
             arguments = [f"--build-arg={key}={value}" for key, value in settings.items()]
-            docker("build", "-q", "-t", image, *arguments, str(folder))
+            try:
+                # Not "-q", because that hides what a failing step said
+                docker("build", "--progress=plain", "-t", image, *arguments, str(folder))
+            except Problem as problem:
+                end = "\n".join(problem.text.splitlines()[-25:])
+                raise Problem(f"The image for {use} could not be built.\n{explain_download(end)}") from None
     return image
+
+
+def download(image: str) -> bool:
+    """A failure is not a problem, because the image can be built instead."""
+    try:
+        docker("pull", "-q", image)
+    except Problem as problem:
+        say(f"The ready-made image could not be downloaded, so it is built here instead.\n{explain_download(problem.text)}")
+        return False
+    return True
 
 
 def stamp(exam: Exam, layout: str) -> str:
@@ -441,6 +475,12 @@ def check_room(needed: int) -> None:
     free = free_inotify(needed)
     if free < needed:
         raise Problem(f"This needs {needed} more inotify instances, but this machine only allows {free}. {MORE_INOTIFY}")
+
+
+def explain_download(output: str) -> str:
+    """The error of a download, with a plain sentence before it if the cause is a known one."""
+    advice = next((text for pattern, text in DOWNLOADS if re.search(pattern, output, re.IGNORECASE)), None)
+    return f"{advice}\n{output}" if advice else output
 
 
 def explain(output: str) -> str:

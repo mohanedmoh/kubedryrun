@@ -7,11 +7,30 @@ from pathlib import Path
 
 from . import ROOT, Problem
 from .data import read_lines
-from .hosts import Done, Host
+from .hosts import Done, Host, explain_download
 from .scenarios import Scenario
 
 SETTLES = 90  # seconds that the Pods of a setup may take to get ready
 MINUTES = {120: "two", 300: "five", 600: "ten"}
+
+# All images at once. A failed download is tried again, unless the image does not exist. Only the error of the last
+# try is printed, and a try has its own limit so that there is time for all three.
+PULL = """
+pull() {
+  for wait in 0 5 15; do
+    sleep $wait
+    error=$(timeout 180 crictl pull "$1" 2>&1 >/dev/null) && return
+    [ $? != 124 ] || error="$1: context deadline exceeded after three minutes"
+    [[ $error != *"code = NotFound"* ]] || break
+  done
+  echo "${error##*$'\\n'}" >&2
+  return 1
+}
+for image in "$@"; do (crictl inspecti -q "$image" >/dev/null 2>&1 || pull "$image") & done
+failed=0
+for job in $(jobs -p); do wait "$job" || failed=1; done
+exit $failed
+"""
 
 
 def start(host: Host, scenario: Scenario) -> None:
@@ -72,12 +91,11 @@ def images(scenario: Scenario) -> list[str]:
 
 
 def pull(host: Host, images: list[str]) -> None:
-    """Done before the setup, so a slow download cannot make a check fail. A failed download is tried again."""
-    again = 'crictl pull "$i" >/dev/null || { sleep 5; crictl pull "$i" >/dev/null; } || { sleep 15; crictl pull "$i" >/dev/null; }'
-    script = f'for i in "$@"; do (crictl inspecti -q "$i" >/dev/null 2>&1 || {again}) & done; '
-    script += 'for job in $(jobs -p); do wait "$job" || exit 1; done'
+    """Done before the setup, so a slow download cannot make a check fail."""
     if images:
-        host.do(f"set -- {' '.join(images)}\n{script}", timeout=600)
+        done = host.run(f"set -- {' '.join(images)}\n{PULL}", timeout=600)
+        if done.code:
+            raise Problem(f"{host.name}: an image could not be downloaded.\n{explain_download(why(done, 600))}")
 
 
 def settle(host: Host, scenario: Scenario) -> None:

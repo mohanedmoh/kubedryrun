@@ -7,6 +7,31 @@ engine=kubedryrun-engine
 
 stop() { printf '%s\n' "$1" >&2; exit 1; }
 
+# One plain sentence about why a download failed, or nothing. The same causes as in engine/kubedryrun/hosts.py,
+# and a wrong login, because only these downloads use yours.
+why() {
+  case $(printf '%s' "$1" | tr '[:upper:]' '[:lower:]') in
+    *toomanyrequests* | *"429 too many requests"* | *"pull rate limit"*)
+      echo "The registry allows no more downloads for now. Wait a few hours, or run docker login first." ;;
+    *"401 unauthorized"* | *unauthorized:* | *"authentication required"* | *"incorrect username or password"* | \
+    *"from registry: denied"* | *"denied: requested access"* | *"error getting credentials"*)
+      echo "Your Docker login is wrong or has expired. Run docker logout (also: docker logout ghcr.io), or log in again." ;;
+    *x509:* | *"certificate problem"* | *certificate_verify_failed* | *"certificate signed by unknown authority"*)
+      echo "The certificate of the server is not trusted. A company proxy or traffic inspection is the likely reason." ;;
+    *"no such host"* | *"could not resolve"* | *"temporary failure"* | *"bad address"* | *"i/o timeout"* | \
+    *"deadline exceeded"* | *deadlineexceeded* | *"tls handshake timeout"* | *"network is unreachable"* | \
+    *"connection refused"* | *"connection reset by peer"*)
+      echo "The server could not be reached. Check your internet connection and try again." ;;
+  esac
+}
+
+# A ready-made image. If it cannot be downloaded it is built, so this only says what happened.
+download() {
+  error=$(docker pull -q "$1" 2>&1 >/dev/null) && return
+  printf '%s\n' "$error" "The ready-made image could not be downloaded, so it is built here instead. $(why "$error")" >&2
+  return 1
+}
+
 command -v docker >/dev/null 2>&1 || stop "kubedryrun needs Docker. Get it from https://docs.docker.com/get-docker/"
 error=$(docker version 2>&1 >/dev/null) || stop "Docker does not answer. $error"
 
@@ -28,12 +53,18 @@ if ! docker image inspect "$image" >/dev/null 2>&1; then
   echo "Preparing kubedryrun. This is only needed once per version." >&2
   digest=$(sed -n "s/^$image //p" "$repo/images.lock")
   ready=$(sed -n 's/^REGISTRY=//p' "$repo/versions.env")/$engine@$digest
-  if [ -n "$digest" ] && docker pull -q "$ready" >/dev/null 2>&1; then
+  if [ -n "$digest" ] && download "$ready"; then
     docker tag "$ready" "$image"
   else
+    # Not "-q", because that hides what a failing step said. Only the end of the log is needed.
     # shellcheck disable=SC2046 # one word per version, on purpose
-    docker build -q -t "$image" $(sed -n 's/^[A-Z0-9_]*=/--build-arg &/p' "$repo/versions.env") "$repo/images/engine" >/dev/null ||
-      stop "The engine image could not be built. The reason is above."
+    log=$(BUILDKIT_PROGRESS=plain docker build -t "$image" $(sed -n 's/^[A-Z0-9_]*=/--build-arg &/p' "$repo/versions.env") \
+      "$repo/images/engine" 2>&1) || {
+      end=$(printf '%s\n' "$log" | tail -n 25)
+      hint=$(why "$end")
+      printf '%s\n' "$end" >&2
+      stop "The engine image could not be built. ${hint:+$hint }The reason is above."
+    }
   fi
 fi
 
