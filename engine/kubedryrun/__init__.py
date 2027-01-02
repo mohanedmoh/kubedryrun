@@ -1,5 +1,6 @@
 """The engine behind ./dryrun. It knows nothing about a particular exam: see exams/*/exam.yaml."""
 
+import os
 import sys
 from pathlib import Path
 
@@ -22,4 +23,11 @@ class Problem(Exception):
 
 def say(text: str) -> None:
     """Tells the user what is going on. Not part of a command's result, so it goes to stderr."""
-    print(text, file=sys.stderr, flush=True)
+    under = "\x1b[J" if can_draw() else ""  # removes the lines that steps.py draws under the last text
+    sys.stderr.write(f"{under}{text}\n")  # in one piece, because several clusters may say something at the same time
+    sys.stderr.flush()
+
+
+def can_draw() -> bool:
+    """Whether this is a terminal on which lines can be replaced."""
+    return sys.stderr.isatty() and os.environ.get("TERM", "dumb") != "dumb"

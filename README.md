@@ -2,33 +2,39 @@
 
 Practice exams for the Certified Kubernetes Application Developer (CKAD), the Certified Kubernetes Administrator (CKA) and the Certified Kubernetes Security Specialist (CKS), on your own machine. Every question has a solution, and both are tested on a real cluster before the question is added.
 
+![A demo: ./dryrun open shows the three exams, and the CKAD is started. A question about a Service and an Ingress is solved in the terminal next to it. The report says passed, and gives the reason for the lost points. Then the start page has the exam in its history](docs/demo/demo.gif)
+
 An exam opens in your browser: the question on the left, a terminal on the right, and a clock. At the end you get a score by the official weights and the reason for every lost point. You can also practise single questions, in the browser or in your own terminal.
 
 There are 122 questions so far, and 45 of them count for more than one exam: the CKAD has 55 to choose from, the CKA 72 and the CKS 47. Every skill in the three official curricula has at least one. An exam takes 16 questions and starts with those that you have not tried. [Yours](#add-a-question) could be the next one.
 
 ⭐ **If kubedryrun is useful to you, [star it on GitHub](https://github.com/mohanedmoh/kubedryrun).** It helps other people find it, and any of them can add a question.
 
-![An exam: the question on the left, a terminal on the right, and the time that is left](docs/pictures/exam.png)
-
 ## Start
 
 You only need [Docker](https://docs.docker.com/get-docker/). Everything else runs in containers.
 
 ```sh
-git clone https://github.com/mohanedmoh/kubedryrun
+curl -fsSL https://raw.githubusercontent.com/mohanedmoh/kubedryrun/main/install.sh | sh
 cd kubedryrun
 ./dryrun exam ckad
 ```
 
+The line runs [install.sh](install.sh), which puts the latest release into the folder `kubedryrun`. To update, run the same line again in the same place: your results stay, and the old folder is kept next to the new one.
+
+If you want to add questions, use `git clone https://github.com/mohanedmoh/kubedryrun` instead of the first line, and update with `git pull`.
+
 For the CKA, it is `./dryrun exam cka`, and for the CKS `./dryrun exam cks`.
 
-The first start downloads the images and creates the clusters. That takes a few minutes for the CKAD, and up to ten for the CKA and the CKS. Then `./dryrun` prints an address for your browser, and the clock starts. As in the real exam, every task names a host, and you go there with `ssh`.
+The first start downloads the images and creates the clusters. That takes a few minutes for the CKAD, and up to ten for the CKA and the CKS. Meanwhile `./dryrun` shows what it does, and writes the details to `.kubedryrun/kind.log`. Then it prints an address for your browser, and the clock starts. As in the real exam, every task names a host, and you go there with `ssh`.
 
 If kubedryrun runs on another machine, forward the port in that address to your own, for example with `ssh -L 49153:localhost:49153 <machine>`.
 
 Ctrl+C closes the page and stops the clock. `./dryrun exam` goes on where you stopped, with all your work still there.
 
-In the CKA, up to three tasks are about a cluster that is broken: a node that is not ready, an API server that does not answer, a backup of etcd. In the CKS, they change the API server, the kubelet or a whole node. Each of them has a cluster of its own with a second machine, and `ssh worker` takes you there. If you reset such a task, its whole cluster is put back within half a minute.
+`./dryrun open` opens a start page. There you can start an exam or go on with one, practise your weakest skills, and read the reports of earlier exams.
+
+In the CKA, up to three tasks are about a cluster that is broken: a node that is not ready, an API server that does not answer, a backup of etcd. In the CKS, they change the API server, the kubelet or a whole node. Each of them has a cluster of its own with a second machine, and `ssh worker` takes you there. If you reset such a task, its whole cluster is put back. That takes between half a minute and a minute and a half, and the clock stops for that time.
 
 ## Practise one question
 
@@ -80,12 +86,14 @@ Checking ...
 ./dryrun try --failed                everything that you tried but did not solve
 ./dryrun try --skill <skill>         everything on one official skill
 ./dryrun try <name> --browser        solve it on the exam page
+./dryrun open                        the start page in the browser: take an exam, practise, and read earlier reports
 ./dryrun exam [<exam>]               a timed exam in the browser, or go on with an unfinished one
 ./dryrun exam --seed <number>        the same number gives the same tasks, whatever you tried before
 ./dryrun exam --discard              throw an unfinished exam away
 ./dryrun reset <name or number>      start one question again, while you practise or during an exam
 ./dryrun list [--skill <skill>]      all scenarios by domain, with your last result
 ./dryrun progress                    what is solved so far, and which skills are weakest
+./dryrun doctor                      check this machine, with a report for an issue
 ./dryrun down                        remove our clusters and containers
 ```
 
@@ -97,6 +105,8 @@ A question is a folder with a few small files. `./dryrun new` creates one that a
 
 [docs/adding-a-scenario.md](docs/adding-a-scenario.md) shows this with an example to type along. [CONTRIBUTING.md](CONTRIBUTING.md) has the rest.
 
+Do you have a question or an idea? Write it in the [discussions](https://github.com/mohanedmoh/kubedryrun/discussions).
+
 ## More to practise
 
 Many other people share questions and labs. We compared 479 repositories about the CKA and 725 about the CKS. [docs/other-cka-repos.md](docs/other-cka-repos.md) and [docs/other-cks-repos.md](docs/other-cks-repos.md) thank those that we can recommend looking at, with their licences.
@@ -105,11 +115,22 @@ Many other people share questions and labs. We compared 479 repositories about t
 
 Practising needs one cluster, with about 1 GB of memory and 3 GB of disk space. An exam for the CKAD needs two clusters, with about 2.5 GB of memory and 5 GB of disk space. An exam for the CKA or the CKS has up to four clusters, and needs about 5 GB of memory and 10 GB of disk space for all of them. If your machine has less memory to spare, it gets fewer tasks about a broken cluster.
 
-kubedryrun was tested on Linux only. macOS and Windows with WSL2 should work, because everything runs in Docker, but nobody has confirmed it yet. If you try it there, please tell us in an issue.
+kubedryrun was tested on Linux, on Windows with WSL2, and on macOS with an Apple processor and Docker Desktop. Macs with an Intel processor should work too, because everything runs in Docker, but nobody has confirmed it yet. If you try it there, please tell us in an issue.
+
+On macOS and Windows, these numbers are about the memory that Docker Desktop may use, and not about the whole machine. You can change it there under Settings, Resources.
 
 kubedryrun leaves your `~/.kube/config`, your other clusters and your other containers alone. It does need control over Docker, and the clusters are privileged containers. [SECURITY.md](SECURITY.md) explains what that means.
 
-If a cluster does not start because of too few inotify instances, `./dryrun` prints the command that raises the limit.
+Behind a proxy, set `HTTP_PROXY`, `HTTPS_PROXY` and `NO_PROXY` as for other programs. Some companies also replace the certificates of websites. Then name the file with the certificate of your company, in the PEM format:
+
+```sh
+export KUBEDRYRUN_CA=/path/to/company.pem
+./dryrun exam ckad
+```
+
+Keep these settings, because a cluster that was made with others is built again. Docker downloads images itself and does not see them. Its documentation explains how to set the proxy [on Linux](https://docs.docker.com/engine/daemon/proxy/) and [in Docker Desktop](https://docs.docker.com/desktop/settings-and-maintenance/settings/#proxies), and how to add [certificates](https://docs.docker.com/engine/network/ca-certs/).
+
+If a cluster does not start because of too few inotify instances, `./dryrun` prints the command that raises the limit. `./dryrun doctor` checks this and everything else in this section before you start, and prints a report that you can paste into an issue.
 
 ## How it differs from the real exam
 
@@ -126,7 +147,7 @@ Three topics of the CKS are missing here: AppArmor, encryption with Cilium, and 
 docker image ls --format '{{.Repository}}:{{.Tag}}' 'kubedryrun*' | xargs docker rmi
 ```
 
-Then delete the folder.
+Then delete the folder, and the old folders that updates have kept next to it.
 
 ## Thanks
 

@@ -26,9 +26,13 @@ part() {
     sleep 1
   done
   code=0
-  docker run --rm --init --network host --user "$(id -u):$(id -g)" -e HOME=/tmp \
+  # The port on this machine only has to answer. The browser shares the network of the engine instead,
+  # because Docker Desktop has no "--network host" that reaches this machine.
+  curl -fsS -o /dev/null "$address" || code=1
+  docker run --rm --init --network container:kubedryrun-engine --user "$(id -u):$(id -g)" -e HOME=/tmp \
     -v "$repo/engine/tests/browser:/test:ro" -v "$pictures:/pictures" $image \
-    python3 /test/take.py "$name" "$address" || code=$?
+    python3 /test/take.py "$name" "http://localhost:8000/${address##*/}" || code=$?
+  curl -fsS -o /dev/null "$address" || code=1 # it must be the same port until the end
   docker stop kubedryrun-engine >/dev/null
   wait $dryrun || code=1
   [ -z "$(docker ps -aq --filter name=^kubedryrun-base\$)" ] || { echo "The terminal still runs"; code=1; }
@@ -36,7 +40,10 @@ part() {
 }
 
 part first exam --seed 7
+part unfinished open
 part second exam
 part practice try boil-water --browser
 grep -c '"mode": "exam"' "$work/repo/.kubedryrun/results.jsonl" | grep -qx 2
+part start open
+[ ! -e "$work/repo/.kubedryrun/results.jsonl" ] || { echo "The history is still there"; exit 1; }
 echo "The browser test passed. Pictures: $pictures"

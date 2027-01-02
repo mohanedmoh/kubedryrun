@@ -16,19 +16,8 @@ class Share:
     high: Fraction  # more than `low` if a task has no grade
 
 
-@dataclass(frozen=True)
-class Score:
-    shares: list[Share]
-    missing: list[Domain]  # they had no task in this exam
-    pass_mark: int
-
-    @property
-    def low(self) -> Fraction:
-        return sum((share.low * share.weight for share in self.shares), Fraction())
-
-    @property
-    def high(self) -> Fraction:
-        return sum((share.high * share.weight for share in self.shares), Fraction())
+class Verdict:
+    """What a score from `low` to `high` means. They differ if a task has no grade."""
 
     @property
     def passed(self) -> bool | None:
@@ -41,6 +30,21 @@ class Score:
         """Rounded down, so nobody reads 66% and has still failed."""
         low, high = int(self.low), int(self.high)
         return f"{low}%" if self.low == self.high else f"{low} to {high}%"
+
+
+@dataclass(frozen=True)
+class Score(Verdict):
+    shares: list[Share]
+    missing: list[Domain]  # they had no task in this exam
+    pass_mark: int
+
+    @property
+    def low(self) -> Fraction:
+        return sum((share.low * share.weight for share in self.shares), Fraction())
+
+    @property
+    def high(self) -> Fraction:
+        return sum((share.high * share.weight for share in self.shares), Fraction())
 
 
 def score(exam: Exam, tasks: list[tuple[str, Fraction | None]]) -> Score:

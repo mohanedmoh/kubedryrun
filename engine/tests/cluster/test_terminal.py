@@ -54,6 +54,12 @@ def test_the_terminal_has_no_port_on_the_learners_machine(base):
     assert hosts.docker("inspect", "-f", "{{json .HostConfig.PortBindings}}", terminal.BASE) in ("{}", "null")
 
 
+def test_the_page_keeps_its_address_when_the_terminal_opens(base):
+    """On Linux, the published port of a container gets another number when it joins a network with IPv6."""
+    networks = "{{range $name, $_ := .NetworkSettings.Networks}}{{$name}} {{end}}"
+    assert hosts.docker("inspect", "-f", networks, hosts.ENGINE).split() == ["bridge"]
+
+
 def test_a_cluster_cannot_type_into_the_terminal(base, host):
     secret = base.rstrip("/").rsplit("/", 1)[1]
     assert len(secret) >= 32

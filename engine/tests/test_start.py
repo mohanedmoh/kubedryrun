@@ -150,6 +150,18 @@ def test_the_error_of_the_last_try_of_each_image_is_shown(tmp_path):
     assert host.tries().count("cup") == 3
 
 
+def test_a_slow_download_gets_all_the_time_there_is(tmp_path):
+    """Each try begins at zero, so three short ones would never end on a slow connection."""
+    host = ShellHost(tmp_path)
+    (tmp_path / "timeout").write_text('#!/bin/sh\necho "$1" >> "$0.limits"\nexit 124\n')
+    (tmp_path / "timeout").chmod(0o755)
+    with pytest.raises(Problem, match="cup: the download is too slow") as raised:
+        start.pull(host, ["cup"])
+    (limit,) = (tmp_path / "timeout.limits").read_text().split()
+    assert int(limit) > 500
+    assert "could not be reached" not in str(raised.value)
+
+
 def test_an_image_that_is_not_there_is_not_asked_for_again(tmp_path):
     host = ShellHost(tmp_path)
     (tmp_path / "cup").write_text('level=fatal msg="rpc error: code = NotFound desc = failed to resolve: not found"\n')

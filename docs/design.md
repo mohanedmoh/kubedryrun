@@ -129,13 +129,34 @@ The terminal has no port of its own. The page passes everything on, so there is 
 
 Until the exam is over, the page gets no solutions, no titles and no names of scenarios or checks.
 
+`./dryrun open` shows a start page first. An exam that starts from there is prepared in the background, and the page shows the steps until it is ready. They count the tasks and do not name them. Only a start that failed names the question that is broken, because that exam never begins.
+
+The start page follows the same rules. Everything that changes something is a button that sends a request from the page itself, never a link. The name of an exam, a question or a report in an address is only looked up in the list of those that are there, so it never becomes a path.
+
 ## An unfinished exam is protected
 
 It keeps its clusters and its own copy of the scenarios until it is finished, also when the repository is updated in between. `try`, `test` and `down` refuse to run, because they would wipe the work. `exam --discard` throws the exam away.
 
+The start page offers to go on with it or to throw it away, and nothing else that needs a cluster. Until it is over, the page also hides the earlier reports and the questions of your weakest skills, because the exam may have the same questions.
+
 It remembers each cluster by the ID of its `kube-system` namespace. If a cluster was replaced, the work on it is gone, and its tasks are "not graded".
 
 Resetting one task never rebuilds a cluster by itself, because other tasks live there.
+
+## What is kept
+
+Everything is in `.kubedryrun/`, on this machine only.
+
+| | |
+|---|---|
+| `results.jsonl` | One line for every attempt at a question, and one for every exam |
+| `exam/` | The last exam, with its copy of the scenarios. The next exam replaces it |
+| `reports/` | One file for every finished exam |
+| `kind.log` | What the last start did |
+
+A report has the texts of its questions and solutions in it, so it does not change when a scenario does. That also makes it small: about 30 KB for an exam with 16 tasks. If a question has changed since then, the report says so.
+
+Exams from before there were reports are listed with their score only. Clearing the history on the start page removes the results, the reports and the last exam, but never an unfinished one.
 
 ## A cluster that a task may break
 
@@ -170,6 +191,28 @@ Falco loads small programs into the Linux kernel, and there is only one kernel f
 | Kubesec | It downloads a schema from the internet for every check. KubeLinter does not |
 | Firewalls on a node | Putting back a cluster restores files, and firewall rules are not files |
 
+## Behind a proxy
+
+`./dryrun` passes on `HTTP_PROXY`, `HTTPS_PROXY` and `NO_PROXY`, and the file in `KUBEDRYRUN_CA`. kind gives the three variables to the nodes, and adds to `NO_PROXY` what belongs to the cluster: the Docker network, the nodes, the Pods and the Services. The engine adds `localhost`. That covers names such as `museum.localhost` too, which the questions about Ingress use.
+
+A learner needs more than that, so the nodes get one more layer, `images/behind-proxy`. It trusts the certificates, and it gives the variables to everybody who logs in with `ssh` and to `sudo`. It also takes care of three traps:
+
+- systemd reads a `%` in its settings as a placeholder. With a password such as `p%40ss`, containerd would have no proxy at all.
+- `wget` does not understand networks such as `10.96.0.0/16`. It only compares the end of a name, so it gets a list of all numbers that an address can end with. It never asks the proxy for an address without a name.
+- podman gives the proxy to every container that it starts. The `wget` of BusyBox in such a container would ask the proxy for `127.0.0.1` too, and a correct answer would lose points. So podman keeps the proxy to itself, for downloads and builds.
+
+This layer is built on the learner's machine and needs no network. Everybody else keeps the ready-made image. The proxy and the certificates are part of the checksum of a cluster, but only if there are any, so a change makes a new cluster and nobody else notices.
+
+An image that has to be built gets the certificates as a secret of the build. Nothing of them stays in it, so it is the same image with the same name. One step does not work behind every proxy: the engine image downloads kind with the small `wget` of BusyBox, which cannot ask a proxy for an encrypted connection. This only matters after a change to that image, because otherwise Docker downloads it.
+
+In a container, `localhost` is the container itself. Docker Desktop and the other ways to run Docker on a Mac have the name `host.docker.internal` for the learner's machine, so `./dryrun` uses that for a proxy on `localhost`. On Linux there is no such name, and `./dryrun` says what to do.
+
+The terminal gets none of this, because nothing on it needs the internet.
+
+A password for the proxy is in the settings of the nodes, but not in a name, a log, a message or a report. That needs some care, because other programs show it when something fails: `kind` prints its whole command, and `curl` and `wget` the whole address. So the login is removed from what they say before it is shown or kept. The learner's exam is kept as it is, because a question may have a similar text in it.
+
+Two places are left. `kind` passes the address on as an argument of `docker run`, so other users of the same machine can see it for the moment in which a node starts. And if an image has to be built, Docker keeps the address in the history of its builds, for everybody who may use Docker.
+
 ## Measured
 
 On a Linux machine with 8 CPUs and 10 GB of RAM, with kind v0.33.0 and Kubernetes v1.37.0.
@@ -197,6 +240,19 @@ On a Linux machine with 8 CPUs and 10 GB of RAM, with kind v0.33.0 and Kubernete
 | Reset of 24 objects of 21 kinds | 15 to 20 seconds |
 | inotify instances | About 50 per cluster, plus 2 per Pod |
 
+On a Mac with an Apple processor, macOS 27 and Docker Desktop with 8 CPUs and 7.7 GB of memory:
+
+| | |
+|---|---|
+| CKAD exam with 16 tasks | Ready after a minute and a half with new clusters. Graded in 9 seconds |
+| The same exam after all containers were stopped | Goes on after 86 seconds |
+| CKA exam with 16 tasks and two clusters | Ready after three minutes with new clusters. Graded in 9 seconds |
+| CKS exam with 16 tasks and four clusters | Ready after 196 seconds with new clusters. Graded in 30 seconds |
+| A cluster put back from its saved state | 16 to 21 seconds |
+| A reset of a task with a cluster of its own | 32 seconds with a stopped kubelet, 83 with a broken API server |
+
+The questions about Falco, gVisor and Istio were proven there too, with all their wrong answers.
+
 An exam needs a higher inotify limit than many Linux systems allow. The default is 128 for all containers together, and two empty clusters already use about 115. One cluster for testing scenarios fits.
 
 ### Resets
@@ -204,6 +260,10 @@ An exam needs a higher inotify limit than many Linux systems allow. The default 
 A reset stops the workloads first and deletes the namespace after that. Deleting the namespace straight away took 49 seconds, because Kubernetes gives every Pod 30 seconds to stop. A container that hangs while it starts would even hold it up for minutes, so the reset ends such a program itself. Volumes that the cluster made for a claim are left to the cluster: when a reset deleted them itself, their folders stayed behind.
 
 The learner is the user 1000 on the node, and so are many programs in Pods. An early version of the reset stopped all processes of that user, and metrics-server with them. Now it only looks at the processes of the node itself.
+
+### Waiting for the first start
+
+New clusters take minutes, and a screen that says nothing looks stuck. So every cluster says which step it is at, and the steps are data: the terminal and the page both show them. In CI, where a line cannot be replaced, there is one line every 30 seconds. What `kind` says goes into `.kubedryrun/kind.log` at once, with the name of the cluster in front of every line.
 
 ### Starting a stopped cluster
 

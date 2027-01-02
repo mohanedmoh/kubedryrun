@@ -16,15 +16,28 @@ def picture(page: Page, name: str) -> None:
     page.screenshot(path=f"/pictures/{name}.png")
 
 
-def shows(page: Page, text: str) -> None:
-    """Waits until the terminal shows a text. xterm.js draws on a canvas, so its own memory is asked."""
+def looks(page: Page, name: str) -> None:
+    """The whole page: as it is, in the dark, and on a narrow screen."""
+    page.screenshot(path=f"/pictures/{name}.png", full_page=True)
+    page.emulate_media(color_scheme="dark")
+    page.screenshot(path=f"/pictures/{name}-dark.png", full_page=True)
+    page.emulate_media(color_scheme="light")
+    page.set_viewport_size({"width": 390, "height": 800})
+    page.screenshot(path=f"/pictures/{name}-narrow.png", full_page=True)
+    page.set_viewport_size({"width": 1360, "height": 800})
+
+
+def shows(page: Page, text: str, last: bool = False) -> None:
+    """Waits until the terminal shows a text, or ends with it. xterm.js draws on a canvas, so its own memory is asked."""
     terminal = page.frame_locator("iframe").locator("body")
     read = """() => { const b = window.term.buffer.active; let s = "";
       for (let i = 0; i < b.length; i++) s += b.getLine(i).translateToString(true) + "\\n"; return s; }"""
     end = time.monotonic() + 30
-    while text not in (seen := terminal.evaluate(read)):
+    seen = terminal.evaluate(read).rstrip()
+    while not (seen.endswith(text) if last else text in seen):
         assert time.monotonic() < end, f"{text!r} is not in the terminal:\n{seen}"
         time.sleep(0.2)
+        seen = terminal.evaluate(read).rstrip()
 
 
 def type_in(page: Page, text: str) -> None:
@@ -44,8 +57,10 @@ def solve(page: Page) -> None:
     type_in(page, host)
     shows(page, f"candidate@{host.removeprefix('ssh ')}:~$")
     solution = next(text for space, text in SOLUTIONS.items() if space in question)
-    type_in(page, f"{solution} && echo do''ne; exit")
+    type_in(page, f"{solution} && echo do''ne")
     shows(page, "done")
+    type_in(page, "exit")  # this clears the screen, so it has to wait
+    shows(page, "candidate@base:~$", last=True)
 
 
 def first(page: Page) -> None:
@@ -57,7 +72,6 @@ def first(page: Page) -> None:
     solve(page)
     picture(page, "exam-solved")
     type_in(page, "exit")  # once too often, so base ends too
-    shows(page, "logout")
     page.frame_locator("iframe").get_by_text("Reconnect").wait_for()
     type_in(page, "")
     shows(page, "candidate@base:~$")
@@ -83,6 +97,19 @@ def first(page: Page) -> None:
     page.emulate_media(color_scheme="light")
     page.set_viewport_size({"width": 700, "height": 900})
     picture(page, "exam-narrow")
+
+
+def unfinished(page: Page) -> None:
+    """The start page offers the exam that was closed, and no other one."""
+    page.get_by_role("heading", name="Your exam is not finished").wait_for()
+    expect(page.get_by_role("button", name="Start the exam")).to_have_count(0)
+    looks(page, "start-unfinished")
+    page.get_by_role("button", name="Throw it away").click()
+    picture(page, "start-discard")
+    page.get_by_role("button", name="Keep it").click()
+    page.get_by_role("button", name="Go on").click()
+    expect(page.get_by_role("button", name="Task 2, flagged")).to_have_attribute("aria-current", "true", timeout=120_000)
+    shows(page, "candidate@base:~$")
 
 
 def second(page: Page) -> None:
@@ -132,6 +159,40 @@ def practice(page: Page) -> None:
     picture(page, "practice-solved")
 
 
+def start(page: Page) -> None:
+    """Everything that the start page can do: old reports, a new exam, a weak skill, and clearing the history."""
+    looks(page, "start")
+    page.get_by_role("link", name="Certified Tea Maker").click()
+    page.get_by_role("heading", name=re.compile("Passed with|Failed with")).wait_for()
+    expect(page.locator("main > details")).to_have_count(2)
+    looks(page, "start-report")
+    page.get_by_role("link", name="Back to the start page").click()
+
+    page.get_by_role("button", name="Start the exam Certified Tea Maker").click()
+    page.get_by_role("heading", name="Preparing your exam").wait_for()
+    page.locator("#lines li").first.wait_for()
+    looks(page, "start-waiting")
+    page.wait_for_selector("#left:not(:empty)", timeout=300_000)
+    shows(page, "candidate@base:~$")
+    page.get_by_role("button", name="End exam").click()
+    page.get_by_role("button", name="End and grade").click()
+    page.get_by_role("button", name="Back to the start page").click(timeout=120_000)
+    expect(page.locator("tbody tr")).to_have_count(2)
+
+    page.locator(".weakest button").first.click()
+    page.get_by_role("button", name="Check").wait_for(timeout=300_000)
+    solve(page)
+    page.get_by_role("button", name="Check").click()
+    expect(page.locator("#result h2")).to_contain_text("Solved", timeout=60_000)
+    page.get_by_role("button", name="Back to the start page").click()
+
+    page.get_by_role("button", name="Clear the history").click()
+    picture(page, "start-clear")
+    page.get_by_role("button", name="Delete them").click()
+    expect(page.get_by_text("You have solved 0 of 3 questions.")).to_be_visible()
+    expect(page.get_by_role("heading", name="Earlier exams")).to_have_count(0)
+
+
 def main(part: str, address: str) -> None:
     with sync_playwright() as playwright:
         browser = playwright.chromium.launch()
@@ -142,7 +203,7 @@ def main(part: str, address: str) -> None:
         page.on("dialog", lambda dialog: dialog.accept())  # "leave this page?"
         page.goto(address)
         try:
-            {"first": first, "second": second, "practice": practice}[part](page)
+            PARTS[part](page)
         except BaseException:
             picture(page, f"{part}-failed")
             raise
@@ -150,4 +211,5 @@ def main(part: str, address: str) -> None:
         browser.close()
 
 
+PARTS = {"first": first, "unfinished": unfinished, "second": second, "practice": practice, "start": start}
 main(*sys.argv[1:])
