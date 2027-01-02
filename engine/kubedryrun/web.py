@@ -4,6 +4,7 @@ import asyncio
 import json
 import os
 import secrets
+import socket
 import threading
 import traceback
 from collections.abc import Callable, Iterable
@@ -551,9 +552,8 @@ def serve(page: Page) -> None:
     port = docker("port", ENGINE, str(PORT)).splitlines()[0].rsplit(":", 1)[1]
     KEY.touch(0o600)
     KEY.write_text(page.key)
-    page.server = uvicorn.Server(
-        uvicorn.Config(create_app(page), host="0.0.0.0", port=PORT, log_level="warning", timeout_graceful_shutdown=3)
-    )
+    page.server = uvicorn.Server(uvicorn.Config(create_app(page), log_level="warning", timeout_graceful_shutdown=3))
+    listening = socket.create_server(("0.0.0.0", PORT))  # now, so that a quick click on the address gets an answer
     say(f"\nOpen this address in your browser:\n\n  http://localhost:{port}/?key={page.key}\n")
     if page.session and page.session.state == "running":
         say("Ctrl+C stops the clock and closes the page. Your work stays, and ./dryrun exam goes on with it.")
@@ -565,7 +565,7 @@ def serve(page: Page) -> None:
         page.session.since = page.session.clock()  # the learner could not work until now
     stop = keep_working(page)
     try:
-        page.server.run()
+        page.server.run(sockets=[listening])
     except KeyboardInterrupt:
         pass  # this is how the page is closed
     finally:
