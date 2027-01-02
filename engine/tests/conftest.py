@@ -3,7 +3,7 @@ from pathlib import Path
 
 import pytest
 
-from kubedryrun import exams as exams_module, session, store
+from kubedryrun import exams as exams_module, proxy, session, store
 from kubedryrun.grade import Grade, Result
 
 from fakes import Clock, FakeHost
@@ -44,6 +44,23 @@ def cafe(exams, change):
     (exams / "cafe/exam.yaml").write_text(text[: text.index("domains:")].replace("tea0", "cafe0").replace("Tea", "Coffee") + CAFE)
     change("demo/kettle/boil-water/meta.yaml", "minutes: 3", "minutes: 3\nalso: {cafe: [steaming, serving]}")
     return exams
+
+
+@pytest.fixture
+def way_out(tmp_path, monkeypatch):
+    """way_out(HTTPS_PROXY="...", certificates="...") is how somebody behind a proxy starts ./dryrun."""
+    monkeypatch.setattr(proxy, "CERTIFICATES", tmp_path / "certificates.pem")
+
+    def start(certificates="", **settings):
+        for name in proxy.NAMES:
+            for spelling in (name, name.lower()):
+                monkeypatch.setenv(spelling, settings.get(spelling, ""))
+        proxy.CERTIFICATES.unlink(missing_ok=True)
+        if certificates:
+            proxy.CERTIFICATES.write_text(certificates)
+
+    start()
+    return start
 
 
 @pytest.fixture

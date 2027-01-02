@@ -5,7 +5,7 @@ import re
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 
-from . import ROOT, Problem
+from . import ROOT, Problem, proxy
 from .hosts import Host
 from .scenarios import Check, Scenario
 
@@ -77,7 +77,7 @@ def read_results(output: str, checks: list[Check]) -> list[Result]:
         if line.startswith("@@check\t"):
             _, state, points, title, reason = line.split("\t")
             title, reason = (base64.b64decode(text).decode(errors="replace") for text in (title, reason))
-            results.append(Result(state == "passed", int(points), title, reason))
+            results.append(Result(state == "passed", int(points), title, proxy.hide_login(reason)))
     if len(results) < len(checks):
         raise Problem(f"check.sh stopped after {len(results)} of {len(checks)} checks")
     if len(results) > len(checks):

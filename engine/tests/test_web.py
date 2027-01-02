@@ -1,4 +1,5 @@
 import asyncio
+import http.server
 import io
 import json
 import os
@@ -100,6 +101,7 @@ def shell(monkeypatch):
                 yield said
 
     def connect(address, **options):
+        assert options["proxy"] is None
         asked.append(address)
         return Shell()
 
@@ -151,6 +153,14 @@ def test_only_the_page_itself_can_show_the_terminal(client, monkeypatch):
     answer = client.get("/terminal/")
     assert answer.text == "<html>xterm</html>" and asked == [TERMINAL]
     assert "frame-ancestors 'self'" in answer.headers["content-security-policy"]
+
+
+def test_the_terminal_is_never_behind_a_proxy(way_out):
+    way_out(HTTP_PROXY="http://localhost:9", http_proxy="http://localhost:9")
+    with http.server.HTTPServer(("localhost", 0), http.server.SimpleHTTPRequestHandler) as server:
+        threading.Thread(target=server.handle_request).start()
+        with web.urlopen(f"http://localhost:{server.server_port}/") as answer:
+            assert answer.status == 200
 
 
 def test_strange_letters_in_the_key_are_just_wrong(page):

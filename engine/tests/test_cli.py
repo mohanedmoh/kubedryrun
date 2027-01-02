@@ -192,7 +192,7 @@ def test_test_can_run_all_scenarios_at_once(proven, monkeypatch, capsys):
     assert "all solutions                   3 scenarios on tea01" in capsys.readouterr().out
 
 
-def test_images_prepares_all_of_them(monkeypatch, exams, capsys):
+def test_images_prepares_all_of_them(way_out, monkeypatch, exams, capsys):
     monkeypatch.setattr(exams_module, "EXAMS", exams)
     for user in ("hosts", "terminal"):
         monkeypatch.setattr(f"kubedryrun.{user}.build", lambda name, settings, use: f"kubedryrun-{name}:1")

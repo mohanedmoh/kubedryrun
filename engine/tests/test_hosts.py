@@ -2,14 +2,15 @@ import shutil
 
 import pytest
 
-from kubedryrun import ROOT, Problem, hosts
+from kubedryrun import ROOT, Problem, hosts, proxy
 from kubedryrun.exams import load_exam
 
+from fakes import COMPANY, PARTNER
 
 @pytest.fixture
 def repo(tmp_path, monkeypatch):
     """A copy of everything that goes into a cluster."""
-    for name in ("images/node", "clusters"):
+    for name in ("images/node", "images/behind-proxy", "clusters"):
         shutil.copytree(ROOT / name, tmp_path / name)
     shutil.copy(ROOT / "versions.env", tmp_path)
     monkeypatch.setattr(hosts, "ROOT", tmp_path)
@@ -87,7 +88,7 @@ def test_a_failed_start_names_the_likely_cause(output, expected):
 def test_only_a_recorded_image_is_downloaded(monkeypatch, tmp_path, there, recorded, ready, wanted):
     asked = []
 
-    def docker(command, *more, check=True):
+    def docker(command, *more, check=True, stdin=None):
         asked.append((command, *more))
         if command == "pull" and not ready:
             raise Problem("docker pull failed: manifest unknown")
@@ -102,6 +103,82 @@ def test_only_a_recorded_image_is_downloaded(monkeypatch, tmp_path, there, recor
     if wanted == ["pull"]:
         exact = f"{hosts.versions()['REGISTRY']}/kubedryrun-base@sha256:0123"
         assert ("pull", "-q", exact) in asked and ("tag", exact, name) in asked
+
+
+def test_a_cluster_only_fits_the_proxy_and_the_certificates_that_it_was_made_with(way_out, exams):
+    exam = load_exam("demo", exams)
+    ways = [
+        {},
+        {"HTTPS_PROXY": "http://proxy:3128"},
+        {"HTTPS_PROXY": "http://proxy:3129"},
+        {"HTTPS_PROXY": "http://proxy:3129", "NO_PROXY": "intern.example"},
+        {"HTTPS_PROXY": "http://proxy:3129", "certificates": COMPANY},
+        {"certificates": COMPANY},
+        {"certificates": COMPANY + PARTNER},
+    ]
+    stamps = []
+    for way in ways:
+        way_out(**way)
+        stamps.append(hosts.stamp(exam, "single-node"))
+    assert len(set(stamps)) == len(ways)
+
+
+def test_without_a_proxy_the_stamp_stays_as_it_is(way_out, exams, repo):
+    exam = load_exam("demo", exams)
+    before = hosts.stamp(exam, "single-node")
+    way_out(NO_PROXY="intern.example")
+    shutil.rmtree(repo / "images/behind-proxy")
+    assert hosts.stamp(exam, "single-node") == before
+
+
+def test_the_settings_for_the_way_out_are_on_top_of_the_usual_node(way_out, monkeypatch, exams):
+    asked = []
+    monkeypatch.setattr(hosts, "build", lambda name, settings, use: asked.append((name, settings)) or f"{name}:1")
+    exam = load_exam("demo", exams)
+    assert hosts.node_image(exam) == "node:1"
+    way_out(certificates=COMPANY)
+    assert hosts.node_image(exam) == "behind-proxy:1"
+    assert asked[-1][1]["NODE_IMAGE"] == "node:1"
+
+
+def test_a_build_gets_the_proxy_without_its_password_and_the_certificates(way_out, monkeypatch, repo):
+    asked = []
+
+    def docker(command, *more, check=True, stdin=None):
+        asked.append((command, more, stdin))
+        return ""
+
+    monkeypatch.setattr(hosts, "docker", docker)
+    monkeypatch.setattr(hosts, "LOCK", repo / "images.lock")
+    hosts.LOCK.write_text("")
+    hosts.build("node", {}, "the cluster")
+    command, options, recipe = asked[-1]
+    assert command == "build" and recipe == (repo / "images/node/Dockerfile").read_text()
+    assert "PROXY" not in str(options) and "--secret" not in options
+
+    way_out(HTTPS_PROXY="http://me:secret@proxy:3128", certificates=COMPANY)
+    hosts.build("node", {}, "the cluster")
+    _, options, recipe = asked[-1]
+    assert "--build-arg=HTTPS_PROXY" in options and "--build-arg=https_proxy" in options and "secret@" not in str(options)
+    assert f"id=certificates,src={proxy.CERTIFICATES}" in options
+    hosts.build("behind-proxy", {}, "your network")
+    assert "PROXY" not in str(asked[-1][1])  # it needs no network, and Docker keeps the arguments of each build
+    steps = [line for line in recipe.splitlines() if line.startswith("RUN")]
+    assert steps and all("--mount=type=secret,id=certificates export SSL_CERT_FILE=" in step for step in steps)
+
+
+def test_the_login_of_a_proxy_is_not_in_what_docker_and_a_host_say(way_out, monkeypatch, tmp_path):
+    """curl and wget show the whole address if something is wrong with it, also while an image is built."""
+    way_out(HTTPS_PROXY="http://me:secret/x@proxy:3128")
+    error = "curl: (5) Unsupported proxy syntax in 'http://me:secret/x@proxy:3128': Port number was not a decimal number"
+    (tmp_path / "docker").write_text('#!/bin/sh\necho "$ERROR" >&2\nexit 1\n')
+    (tmp_path / "docker").chmod(0o755)
+    monkeypatch.setenv("PATH", f"{tmp_path}:/usr/bin:/bin")
+    monkeypatch.setenv("ERROR", error)
+    with pytest.raises(Problem, match="proxy syntax in 'http://...@proxy:3128'"):
+        hosts.docker("build")
+    with pytest.raises(Problem, match="proxy syntax in 'http://...@proxy:3128'"):
+        hosts.Host("tea01").do("curl https://tea.example")
 
 
 HEAD = 'failed to resolve reference "x:1": unexpected status from HEAD request to https://x/v2/x/manifests/1: '
@@ -133,7 +210,7 @@ def test_other_download_errors_are_shown_as_they_are(error):
 
 
 def test_a_failed_build_shows_the_end_of_its_log(monkeypatch, tmp_path):
-    def docker(command, *more, check=True):
+    def docker(command, *more, check=True, stdin=None):
         if command == "build":
             log = "\n".join(f"step {n}" for n in range(100))
             raise Problem(f"docker build failed: {log}\nERROR: 429 Too Many Requests")

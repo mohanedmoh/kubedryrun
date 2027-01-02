@@ -1,6 +1,7 @@
 import json
 import threading
 import time
+from urllib.error import URLError
 
 import pytest
 
@@ -155,6 +156,14 @@ def test_the_network_is_asked_at_the_same_time_and_never_hangs():
     assert time.monotonic() - began < 5
     wanted = [("ok", "answers"), ("warn", "no answer in time, for tea"), ("warn", "no answer, for tea")]
     assert [(c.level, c.text) for c in found] == wanted
+
+
+def test_a_proxy_that_wants_a_password_is_named(monkeypatch):
+    def ask(url, timeout):
+        raise URLError(OSError("Tunnel connection failed: 407 Proxy Authentication Required"))
+
+    monkeypatch.setattr(doctor, "urlopen", ask)
+    assert doctor.reach("https://a.io/") == "the proxy asks for a password"
 
 
 def test_without_docker_hub_and_its_mirror_there_are_no_images():
