@@ -26,7 +26,11 @@ nothing_else() {
   prints '^nothing$' levels $name-pod kubectl get pod $name-pod
   prints '^nothing$' levels $name-other kubectl --namespace default run $name-other --image=busybox:1.37 --dry-run=server
   prints '^nothing$' levels $name-service kubectl get service $name-service
-  if grep -q '"stage":"RequestReceived"' $log; then echo "The log has the stage RequestReceived"; return 1; fi
+  # Only new requests count, because an earlier policy of the learner may have recorded this stage
+  if { levels $name-read kubectl get secret $name-read; levels $name-gone kubectl delete pod $name-gone; } | grep RequestReceived; then
+    echo "The log has the stage RequestReceived"
+    return 1
+  fi
 }
 limits() {
   local setting
