@@ -2,12 +2,13 @@
 
 import difflib
 import json
+import os
 import sys
 from collections.abc import Callable
 from functools import partial
 from typing import NamedTuple
 
-from . import ROOT, Problem, say
+from . import ROOT, Problem, proxy, say
 
 
 class Command(NamedTuple):
@@ -368,6 +369,7 @@ def main(argv: list[str]) -> int:
         hint = closest(name, COMMANDS, "Run ./dryrun to see all commands.")
         print(f"There is no command '{name}'. {hint}", file=sys.stderr)
         return 2
+    os.environ.update(proxy.settings())  # kind and docker take them from there
     try:
         return COMMANDS[name].run(args) or 0
     except Problem as problem:

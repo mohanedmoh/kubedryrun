@@ -34,6 +34,14 @@ def test_a_check_passes_when_its_command_works(run):
     assert (result.passed, result.points, result.title, result.reason) == (True, 2, "Works", "")
 
 
+def test_the_login_of_a_proxy_is_not_in_the_reason(run, way_out):
+    """The reason is on the page and in the kept report, and somebody may paste it into an issue."""
+    way_out(HTTPS_PROXY="http://me:secret@proxy:3128")
+    result = one(run("""check 2 "Uses http://me:secret@proxy:3128" bash -c 'echo "no way to http://me:secret@proxy:3128"; exit 1'"""))
+    assert result.reason == "no way to http://...@proxy:3128"
+    assert result.title == "Uses http://me:secret@proxy:3128"  # that is from check.sh, and the same for everybody
+
+
 def test_any_failing_line_fails_the_check_and_is_named(run):
     result = one(run('both() {\n  test 1 = 2\n  true\n}\ncheck 2 "Both" both'))
     assert not result.passed

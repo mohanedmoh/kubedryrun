@@ -23,7 +23,7 @@ ONE = 1000  # MB of memory for the cluster on which one question is practised
 IMAGE_DISK, SHARED_DISK, OWN_DISK = 1300, 1600, 2400  # MB: the node image once, then each cluster
 MORE_MEMORY = "Stop other programs, or give Docker more memory."
 MORE_DISK = "Free some disk space. docker system df shows what Docker uses."
-NETWORK = "Check your internet connection, and the proxy settings of Docker if you use a proxy."
+NETWORK = "Check your internet connection. README.md says what to set if you are behind a proxy."
 ARCHITECTURES = {"x86_64": "amd64", "amd64": "amd64", "aarch64": "arm64", "arm64": "arm64"}
 
 
@@ -206,6 +206,8 @@ def reach(url: str) -> str | None:
     except HTTPError as error:
         return "the proxy asks for a password" if error.code == 407 else None
     except URLError as error:
+        if "failed: 407" in str(error.reason):  # all sites use https, so this is the usual way to hear of it
+            return "the proxy asks for a password"
         reasons = {socket.gaierror: "the name cannot be resolved", TimeoutError: "no answer in time"}
         reasons[ssl.SSLCertVerificationError] = "its certificate is not trusted"
         return reasons.get(type(error.reason), "no connection")

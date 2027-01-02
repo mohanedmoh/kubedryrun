@@ -17,7 +17,7 @@ echo ' ✓ Ensuring node image (kindest/node:v1) 🖼' >&2
 echo ' • Preparing nodes 📦 📦   ...' >&2
 echo ' ✓ Preparing nodes 📦 📦 ' >&2
 echo ' • Installing CNI 🔌  ...' >&2
-[ -z "${BROKEN:-}" ] || { echo 'ERROR: failed to create cluster: no space left on device' >&2; exit 1; }
+[ -z "${BROKEN:-}" ] || { echo "ERROR: failed to create cluster: $BROKEN" >&2; exit 1; }
 """
 
 
@@ -177,8 +177,19 @@ def test_the_steps_of_kind_are_shown_and_all_it_says_is_in_the_log(log, kind, tm
 
 
 def test_a_cluster_that_does_not_start_gives_the_reason_and_the_log(log, kind, monkeypatch):
-    monkeypatch.setenv("BROKEN", "yes")
+    monkeypatch.setenv("BROKEN", "no space left on device")
     with steps.follow(), pytest.raises(Problem, match="The disk is full") as problem:
         hosts.create(Host("tea01"), ["kind"], "")
     assert str(problem.value).endswith("The log is in .kubedryrun/kind.log")
     assert "ERROR: failed to create cluster" in log()[-1]
+
+
+def test_the_login_of_a_proxy_is_neither_in_the_reason_nor_in_the_log(log, kind, way_out, monkeypatch):
+    """kind shows the whole command that failed, and the command has the settings of the cluster in it."""
+    way_out(HTTP_PROXY="http://me:it's secret@proxy:3128")
+    shown = """'HTTP_PROXY=http://me:it'"'"'s secret@proxy:3128'"""
+    monkeypatch.setenv("BROKEN", f'command "docker run -e {shown} -e {shown}" failed with error: exit status 125')
+    with steps.follow(), pytest.raises(Problem, match="exit status 125") as problem:
+        hosts.create(Host("tea01"), ["kind"], "")
+    for text in (str(problem.value), log()[-1]):
+        assert text.count("http://...@proxy:3128") == 2 and "secret" not in text

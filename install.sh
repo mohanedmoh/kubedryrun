@@ -13,16 +13,19 @@ stop() { printf '%s\n' "$1" >&2; exit 1; }
 usage() { stop "Use it like this: sh -s -- [--version <version>] [<folder>]"; }
 has() { command -v "$1" >/dev/null 2>&1; }
 
+# A download that stands still ends after a minute
+get() { curl -fsSL --connect-timeout 20 --speed-limit 1000 --speed-time 60 "$@"; }
+
 fetch() { # <url> <file>
-  if has curl; then curl -fsSL -o "$2" "$1"; else wget -q -O "$2" "$1"; fi
+  if has curl; then get -o "$2" "$1"; else wget -q -T 60 -O "$2" "$1"; fi
 }
 
 # releases/latest redirects to the newest release. GitHub's API would say it too, but only a few times an hour
 latest() {
   if has curl; then
-    curl -fsSLI -o /dev/null -w '%{url_effective}' "$repository/releases/latest"
+    get -I -o /dev/null -w '%{url_effective}' "$repository/releases/latest"
   else
-    wget -S --spider "$repository/releases/latest" 2>&1
+    wget -T 60 -S --spider "$repository/releases/latest" 2>&1
   fi | sed -n 's|.*/releases/tag/\([A-Za-z0-9._-]*\).*|\1|p' | head -n 1
 }
 
@@ -110,7 +113,8 @@ install_kubedryrun() {
   # Everything is prepared next to the folder, so that a download or a disk that fails changes nothing
   case $folder in */*) parent=${folder%/*} ;; *) parent=. ;; esac
   mkdir -p "${parent:-/}"
-  work=$(mktemp -d "$parent/.kubedryrun-install.XXXXXX")
+  # Its name has no dot at the front, because the curl snap of Ubuntu may not write into hidden folders
+  work=$(mktemp -d "$parent/kubedryrun-install.XXXXXX")
   trap 'rm -rf "$work"' EXIT
   trap 'exit 1' INT TERM HUP
   say "Downloading kubedryrun $version ..."

@@ -13,7 +13,7 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from typing import NamedTuple
 
-from . import ROOT, Problem, say, snapshot, state
+from . import ROOT, Problem, proxy, say, snapshot, state
 from .data import read_lines
 from .exams import Exam
 from .steps import WHERE, follow, log, step
@@ -145,8 +145,9 @@ class Done(NamedTuple):
 
     @property
     def reason(self) -> str:
-        """The last things it said, to explain a failure."""
-        return "\n".join((self.err.strip() or self.out.strip()).splitlines()[-5:]) or f"exit code {self.code}"
+        """The last things it said, to explain a failure. curl and wget may show the address of a proxy."""
+        said = proxy.hide_login(self.err.strip() or self.out.strip())
+        return "\n".join(said.splitlines()[-5:]) or f"exit code {self.code}"
 
 
 class Host:
@@ -285,13 +286,13 @@ class Host:
         return self.run(script, timeout=within).code == 0
 
 
-def docker(*arguments: str, check=True, timeout=None) -> str:
+def docker(*arguments: str, check=True, timeout=None, stdin: str | None = None) -> str:
     try:
-        done = subprocess.run(["docker", *arguments], capture_output=True, text=True, timeout=timeout)
+        done = subprocess.run(["docker", *arguments], input=stdin, capture_output=True, text=True, timeout=timeout)
     except subprocess.TimeoutExpired:
         raise Problem(f"docker {arguments[0]} does not answer") from None
     if done.returncode and check:
-        raise Problem(f"docker {arguments[0]} failed: {done.stderr.strip()}")
+        raise Problem(f"docker {arguments[0]} failed: {proxy.hide_login(done.stderr.strip())}")
     return "" if done.returncode else done.stdout.strip()
 
 
@@ -319,7 +320,17 @@ def checksum(*parts: object) -> str:
 
 
 def node_image(exam: Exam) -> str:
-    return build("node", {"NODE_IMAGE": exam.node_image, **tools("HELM", "YQ")}, "the cluster")
+    image = build("node", {"NODE_IMAGE": exam.node_image, **tools("HELM", "YQ")}, "the cluster")
+    if not behind_proxy():
+        return image
+    certificates = proxy.certificates()
+    return build("behind-proxy", {"NODE_IMAGE": image, "CERTIFICATES": certificates and checksum(certificates)}, "your network")
+
+
+def behind_proxy() -> tuple:
+    """What else goes into a cluster behind a proxy. Nothing for everybody else, so their clusters stay as they are."""
+    needed = proxy.settings(), proxy.certificates()
+    return (*needed, ROOT / "images/behind-proxy") if any(needed) else ()
 
 
 def build(name: str, settings: dict[str, str], use: str) -> str:
@@ -336,10 +347,16 @@ def build(name: str, settings: dict[str, str], use: str) -> str:
         if image in recorded and download(ready):
             docker("tag", ready, image)
         else:
-            arguments = [f"--build-arg={key}={value}" for key, value in settings.items()]
+            options = [f"--build-arg={key}={value}" for key, value in settings.items()]
+            if name != "behind-proxy":  # it needs no network, and Docker keeps these in the history of its builds
+                options += [f"--build-arg={key}" for key in proxy.settings()]  # a value may have a password in it
+            recipe = (folder / "Dockerfile").read_text()
+            if proxy.certificates():
+                options += ["--secret", f"id=certificates,src={proxy.CERTIFICATES}"]
+                recipe = proxy.trusting(recipe)
             try:
                 # Not "-q", because that hides what a failing step said
-                docker("build", "--progress=plain", "-t", image, *arguments, str(folder))
+                docker("build", "--progress=plain", "-t", image, *options, "-f", "-", str(folder), stdin=recipe)
             except Problem as problem:
                 end = "\n".join(problem.text.splitlines()[-25:])
                 raise Problem(f"The image for {use} could not be built.\n{explain_download(end)}") from None
@@ -362,7 +379,7 @@ def stamp(exam: Exam, layout: str) -> str:
     folders = ROOT / "images/node", ROOT / "clusters" / layout
     code = PREPARE, WAY_TO_WORKER, PREPARE_WORKER, ADD, PROBE
     code += tuple(inspect.getsource(part) for part in (rebuild, snapshot, state))
-    return checksum(*folders, exam.node_image, tools("HELM", "YQ"), *code)
+    return checksum(*folders, exam.node_image, tools("HELM", "YQ"), *code, *behind_proxy())
 
 
 # --- creating and removing clusters -----------------------------------------
@@ -458,7 +475,7 @@ def create(host: Host, command: list[str], config: str) -> None:
     with subprocess.Popen(command, text=True, env=env, **pipes) as kind:
         kind.stdin.write(config)
         kind.stdin.close()
-        for line in kind.stdout:
+        for line in map(proxy.hide_login, kind.stdout):  # it shows the whole command that failed
             said.append(line)
             log(host.name, line.rstrip())
             for name, text in KIND.items():
