@@ -22,10 +22,13 @@ done
 cat > "$tmp/docker/docker" <<'FAKE'
 #!/bin/sh
 { printf 'docker'; for a in "$@"; do printf ' [%s]' "$a"; done; printf '\n'; } >> "$LOG"
+if [ "${WARNS:-}" ] && [ "${DOCKER_CONFIG:-}" != /nowhere ]; then
+  echo "WARNING: Error loading config file: open /home/somebody/.docker/config.json: permission denied" >&2
+fi
+case " $1 ${2:-} " in *" ${HANGS:-nothing} "*) exec sleep 20 ;; esac
 case "$1 ${2:-}" in
   "version --format") echo 29.1.0; [ -z "${DOWN:-}" ] ;;
-  "version "*)       [ -z "${HANGS:-}" ] || exec sleep 5
-                     [ -z "${DOWN:-}" ] || { echo "${DENIED:-Cannot connect to the Docker daemon}" >&2; exit 1; } ;;
+  "version "*)       [ -z "${DOWN:-}" ] || { echo "${DENIED:-Cannot connect to the Docker daemon}" >&2; exit 1; } ;;
   "info "*)          case "$*" in *OperatingSystem*) echo "Docker ${PRODUCT:-Engine}" ;; *) echo "${SECURITY:-[name=seccomp]}" ;; esac ;;
   "context inspect") echo "unix:///run/user/1000/docker.sock" ;;
   "image inspect")   [ "${IMAGE:-there}" = there ] ;;
@@ -270,12 +273,23 @@ dry DOWN=yes "DENIED=permission_denied_/home/somebody/docker.sock" -- doctor
 has "permission_denied" "$out"; hasnt "somebody" "$out"
 
 test_that "doctor does not wait for a docker that hangs"
-dry DOWN=yes HANGS=yes KUBEDRYRUN_PATIENCE=1 -- doctor
-is 1 "$code"; has "does not answer in 1 seconds" "$out"
+for question in version image run; do
+  dry "HANGS=$question" KUBEDRYRUN_PATIENCE=1 -- doctor
+  is 1 "$code"; has "short report" "$out"; has "does not answer" "$out"
+done
+dry HANGS=--format KUBEDRYRUN_PATIENCE=1 -- doctor
+is 0 "$code"; has "[run]" "$log"
+
+test_that "doctor works without settings that docker cannot read, and does not show the name of their folder"
+dry WARNS=yes -- doctor
+is 0 "$code"; has "[run]" "$log"; hasnt "somebody" "$out"
+dry WARNS=yes DOWN=yes -- doctor
+has "Docker does not run" "$out"; hasnt "permission_denied" "$out"; hasnt "somebody" "$out"
 
 test_that "doctor asks docker and the network, changes nothing and has no fixed name"
 dry -- doctor
 is 0 "$code"; has "[run]" "$log"; has "[/var/run/docker.sock:/var/run/docker.sock]" "$log"; has "/my repo:/repo:ro]" "$log"
+hasnt "Terminated" "$out" # bash says this, with the folder, when something in the background is stopped
 has "[KUBEDRYRUN_CLIENT=29.1.0]" "$log"; has "[KUBEDRYRUN_HOST=Linux x86_64]" "$log"; has "[doctor]" "$log"
 hasnt "[--name]" "$log"; hasnt "[--network]" "$log"; hasnt "[rm] [kubedryrun" "$log"; hasnt "[-p]" "$log"
 

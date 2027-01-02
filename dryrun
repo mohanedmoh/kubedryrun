@@ -55,13 +55,16 @@ within() { # seconds command...
   shift
   { "$@" <&3 & } 3<&0 # otherwise a command in the background has no input
   job=$!
-  (while [ "$seconds" -gt 0 ]; do sleep 1; seconds=$((seconds - 1)); done; kill -9 "$job") >/dev/null 2>&1 &
+  (while [ "$seconds" -gt 0 ] && kill -0 "$job"; do sleep 1; seconds=$((seconds - 1)); done; kill -9 "$job") >/dev/null 2>&1 &
   guard=$!
   code=0
   wait "$job" 2>/dev/null || code=$?
   kill "$guard" 2>/dev/null || true
+  wait "$guard" 2>/dev/null || true # otherwise bash tells that it was stopped, with the name of this folder
   return "$code"
 }
+
+ask() { if [ $doctor = yes ]; then within "$patience" "$@"; else "$@"; fi; }
 
 # What doctor says without the engine. No message of another program: it could name the user or the machine.
 report() { # what is wrong, what to do
@@ -75,8 +78,8 @@ doctor=no limit=''
 if [ "${1:-}" = doctor ]; then
   doctor=yes patience=${KUBEDRYRUN_PATIENCE:-20} client=''
   version=$(cat "$repo/.installed-release" 2>/dev/null) || version=unknown # install.sh writes this file
-  [ ! -e "$repo/.git" ] || version=$(git --no-optional-locks -C "$repo" describe --tags --always --dirty 2>/dev/null) ||
-    version=unknown
+  [ ! -e "$repo/.git" ] || version=$(git --no-optional-locks -C "$repo" \
+    describe --tags --match 'v[0-9]*' --always --dirty 2>/dev/null) || version=unknown
   system=$(uname -s)
   [ "$system" != Darwin ] || system=macOS
   ! grep -qi microsoft /proc/version 2>/dev/null || system=WSL
@@ -90,13 +93,16 @@ fi
 if [ $doctor = no ]; then
   error=$(docker version 2>&1 >/dev/null) || stop "Docker does not answer. $error"
 else
+  # Docker goes on without settings that it cannot read, but each time it shows the folder, so the name of the user
+  case $(docker context inspect 2>&1 >/dev/null) in *"config file"*) export DOCKER_CONFIG=/nowhere ;; esac
   client=$(within "$patience" docker version --format '{{.Client.Version}}' 2>/dev/null) || true
   failed=0
   error=$(within "$patience" docker version 2>&1 >/dev/null && within "$patience" docker info 2>&1 >/dev/null) || failed=$?
+  silent="Docker does not answer"
   restart="Start or restart Docker Desktop or the docker service. The command docker version shows the reason."
   case "$failed $error" in
     "0 "*) ;;
-    "137 "*) report "Docker does not answer in $patience seconds" "$restart" ;;
+    "137 "*) report "$silent" "$restart" ;;
     *"permission denied"* | *permission_denied*)
       report "This user may not use Docker (permission_denied)" \
         "See https://docs.docker.com/engine/install/linux-postinstall/" ;;
@@ -140,7 +146,7 @@ way_out() { if [ $doctor = no ] || (find_way_out); then find_way_out; fi; }
 from_inside() {
   address=$(printf '%s\n' "$1" | sed -E 's#^(([A-Za-z0-9]+://)?(.*@)?)(localhost|127\.[0-9.]+|\[::1\])([:/]|$)#\1host.docker.internal\5#')
   if [ "$address" != "$1" ] && [ "$(uname -s)" != Darwin ] &&
-    [ "$(docker info --format '{{.OperatingSystem}}')" != "Docker Desktop" ]; then
+    [ "$(ask docker info --format '{{.OperatingSystem}}')" != "Docker Desktop" ]; then
     stop "Your proxy is on this machine, and containers cannot reach it as \"localhost\". Let it listen on \
 another address of this machine too, and put that address into HTTP_PROXY and HTTPS_PROXY. \
 If you do not need the proxy: unset HTTP_PROXY HTTPS_PROXY http_proxy https_proxy"
@@ -165,7 +171,12 @@ build_engine() {
 image=$engine:$(cat "$repo/versions.env" "$repo"/images/engine/* | cksum | cut -d ' ' -f 1)
 prepare() {
   log=''
-  ! docker image inspect "$image" >/dev/null 2>&1 || return 0
+  code=0
+  ask docker image inspect "$image" >/dev/null 2>&1 || code=$?
+  case "$doctor $code" in
+    *" 0") return 0 ;;
+    "yes 137") report "$silent" "$restart" ;;
+  esac
   echo "Preparing kubedryrun. This is only needed once per version." >&2
   digest=$(sed -n "s/^$image //p" "$repo/images.lock")
   ready=$(sed -n 's/^REGISTRY=//p' "$repo/versions.env")/$engine@$digest
@@ -194,7 +205,7 @@ fi
 # With rootless Docker, root in the container is you on this machine.
 user=$(id -u):$(id -g)
 socket=/var/run/docker.sock
-case $(docker info --format '{{.SecurityOptions}}') in
+case $(ask docker info --format '{{.SecurityOptions}}') in
   *name=rootless*)
     user=0:0
     socket=${DOCKER_HOST:-$(docker context inspect --format '{{.Endpoints.docker.Host}}')}
@@ -219,10 +230,13 @@ if [ $doctor = yes ]; then
     disk=$(df -Pk "$HOME" 2>/dev/null | { read -r _; read -r _ _ _ free _; echo $((${free:-0} / 1024)); })
   fi
   code=0
-  docker run --rm --init -v "$repo:/repo:ro" -v "$socket:/var/run/docker.sock" \
+  within $((6 * patience)) docker run --rm --init -v "$repo:/repo:ro" -v "$socket:/var/run/docker.sock" \
     -e KUBEDRYRUN_VERSION="$version" -e KUBEDRYRUN_HOST="$machine" -e KUBEDRYRUN_CLIENT="$client" \
     -e KUBEDRYRUN_HOST_DISK="$disk" "$@" || code=$?
-  case $code in 0 | 1 | 130) exit "$code" ;; esac
+  case $code in
+    0 | 1 | 130) exit "$code" ;;
+    137) report "$silent" "$restart" ;;
+  esac
   report "The engine container did not start (code $code)" "The message above says why. Remove names before you paste it."
 fi
 
