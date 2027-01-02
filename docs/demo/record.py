@@ -7,7 +7,7 @@ import re
 import time
 from pathlib import Path
 
-from playwright.sync_api import Frame, Page, sync_playwright
+from playwright.sync_api import Error, Frame, Page, sync_playwright
 
 FRAMES = Path("/frames")
 PAGE = "http://localhost:8000"  # as the engine's own container sees it
@@ -22,42 +22,63 @@ ANSWER = [
 
 class Film:
     def __init__(self, page: Page):
-        self.page, self.count = page, 0
+        self.page, self.count, self.list = page, 0, "page.list"
 
     def show(self, seconds: float) -> None:
         """One picture. The seconds are a multiple of 0.04, because ffmpeg counts pictures in 25ths of a second."""
         self.count += 1
         name = f"{self.count:04}.png"
         self.page.screenshot(path=FRAMES / name)
-        with (FRAMES / "list.txt").open("a") as file:
+        with (FRAMES / self.list).open("a") as file:
             file.write(f"file {name}\nduration {seconds}\n")
 
+    def scroll_to(self, heading: str) -> None:
+        title = self.page.get_by_role("heading", name=heading)
+        title.evaluate("title => scrollTo(0, title.getBoundingClientRect().top + scrollY - 24)")
 
-def start(film: Film, log: str) -> None:
-    """Draws what ./dryrun has said, in the terminal emulator of the exam page. Only the steps, not the waiting."""
+
+def choose(film: Film) -> None:
+    film.show(2.4)
+    film.scroll_to("Certified Kubernetes Application Developer")
+    film.show(1.6)
+    film.page.get_by_role("button", name="Start the exam Certified Kubernetes Application Developer").click()
+
+
+def wait_for_the_exam(film: Film) -> None:
+    """Only the steps, not the time between them."""
+    before = None
+    while True:
+        time.sleep(0.2)
+        try:
+            if film.page.locator("#question").count():
+                return
+            lines = film.page.locator("#lines").inner_text(timeout=1000)
+        except Error:
+            continue  # the next page is just coming
+        if lines != before:
+            film.show(0.16)
+        before = lines
+
+
+def command(film: Film, log: str) -> None:
+    """The first pictures of the demo, drawn in the terminal emulator of the exam page. So they are taken later."""
+    film.list = "command.list"
     film.page.goto(f"{PAGE}/terminal/")
     terminal = film.page.main_frame
     ready(terminal)
-    terminal.evaluate("() => { term.options.fontSize = 18; dispatchEvent(new Event('resize')); }")
+    terminal.evaluate("() => { term.options.fontSize = 17; dispatchEvent(new Event('resize')); }")
     time.sleep(1)  # the shell behind it draws its prompt once more
     terminal.evaluate("() => term.reset()")
     write(terminal, "$ ")
     film.show(0.6)
-    for letter in "./dryrun exam ckad":
+    for letter in "./dryrun open":
         write(terminal, letter)
         film.show(0.08)
     film.show(0.4)
-    write(terminal, "\r\n")
-    before = None
-    *draws, end = re.split(r"(?<=A\r)", log)  # steps.py goes back to the first line after each drawing
-    for draw in draws:
-        write(terminal, draw)
-        lines = [line for line in draw.splitlines() if " so far. " not in line]
-        if lines != before:
-            film.show(0.16)
-        before = lines
-    write(terminal, end)
-    film.show(2)
+    write(terminal, "\r\n" + log)
+    film.show(1.6)
+    film.list = "page.list"
+    film.page.goto(PAGE)
 
 
 def ready(terminal: Frame) -> None:
@@ -120,8 +141,17 @@ def end(film: Film) -> None:
     film.show(1)
     page.get_by_role("heading", name=re.compile("Passed with|Failed with")).wait_for(timeout=180_000)
     film.show(3.2)
-    page.get_by_role("heading", name="Your tasks").evaluate("title => scrollTo(0, title.offsetTop - 24)")
-    film.show(5)
+    film.scroll_to("Your tasks")
+    film.show(4.4)
+
+
+def go_back(film: Film) -> None:
+    film.page.get_by_role("button", name="Back to the start page").click()
+    film.page.get_by_role("heading", name="Practice exams").wait_for()
+    film.scroll_to("Certified Kubernetes Application Developer")
+    film.show(3)
+    film.scroll_to("Earlier exams")
+    film.show(3.6)
     film.show(0.04)  # the same picture again, because ffmpeg forgets how long the last one is shown
 
 
@@ -133,9 +163,13 @@ with sync_playwright() as playwright:
     address = re.search(r"/\?key=\S+", log)[0]
     page.goto(PAGE + address)
     film = Film(page)
-    start(film, re.sub(r"key=\S+", "key=...", log))
+    choose(film)
+    wait_for_the_exam(film)
+    (FRAMES / "started").touch()
     solve(film)
     skim(film)
     end(film)
+    command(film, re.sub(r"key=\S+", "key=...", log))
+    go_back(film)
     browser.close()
 (FRAMES / "done").touch()
