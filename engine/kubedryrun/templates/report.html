@@ -1,56 +1,62 @@
 {% extends "base.html" %}
-{% block title %}{{ score.text }}, {{ exam.title }}{% endblock %}
+{% block title %}{{ report.score }}, {{ report.title }}{% endblock %}
 {% block body %}
 <body class="report">
 <main>
-  <h1>{% if score.passed is none %}Between {{ score.text }}{% elif score.passed %}Passed with {{ score.text }}{% else %}Failed with {{ score.text }}{% endif %}</h1>
-  <p>{{ exam.title }}. You need {{ exam.pass_mark }}% to pass.
-  {% if score.passed is none %}Some tasks have no grade, and the result depends on them.{% endif %}</p>
+  {% if taken %}<p><a href="/">Back to the start page</a></p>{% endif %}
+  <h1>{% if report.passed is none %}Between {{ report.score }}{% elif report.passed %}Passed with {{ report.score }}{% else %}Failed with {{ report.score }}{% endif %}</h1>
+  <p>{{ report.title }}{% if taken %}, {% with time = taken %}{% include "time.html" %}{% endwith %}{% endif %}. You need {{ report.pass_mark }}% to pass.
+  {% if report.passed is none %}Some tasks have no grade, and the result depends on them.{% endif %}</p>
   {% if open %}
   <p>Not every cluster answered. You can try once more, or keep the result as it is.</p>
   <p class="steps"><button type="button" class="main" data-post="/grade">Grade again</button> <button type="button" data-post="/keep">Keep this result</button></p>
+  {% elif home and not taken %}
+  <p class="steps"><button type="button" data-post="/home">Back to the start page</button></p>
   {% endif %}
+  {% include "failed.html" %}
 
   <figure>
     <div class="score">
-      {% for share in score.shares %}
-      <div class="domain" style-weight="{{ share.weight|float }}">
-        <div class="column"><div class="maybe" data-height="{{ (share.high * 100)|float }}"></div><div class="solved" data-height="{{ (share.low * 100)|float }}"></div></div>
-        <p>{{ share.domain.title }}<br><strong>{{ percent(share.low * share.weight / 100) }}</strong> of {{ percent(share.weight / 100) }}</p>
+      {% for domain in report.domains %}
+      <div class="domain" data-weight="{{ domain.weight }}">
+        <div class="column"><div class="maybe" data-height="{{ domain.high * 100 }}"></div><div class="solved" data-height="{{ domain.low * 100 }}"></div></div>
+        <p>{{ domain.title }}<br><strong>{{ percent(domain.low * domain.weight / 100) }}</strong> of {{ percent(domain.weight / 100) }}</p>
       </div>
       {% endfor %}
     </div>
     <figcaption>Each column is as wide as its domain counts, and filled as far as you solved it. The filled area is your score.
-    {% if score.missing %}There were no tasks for {{ score.missing|map(attribute="title")|join(" and ") }}, so the others count more.{% endif %}</figcaption>
+    {% if report.missing %}There were no tasks for {{ report.missing|join(" and ") }}, so the others count more.{% endif %}</figcaption>
   </figure>
 
   <h2>Your tasks</h2>
-  {% for task in tasks %}
-  <details {% if task.grade.problem or (task.attempted and not task.grade.full) %}open{% endif %}>
+  {% for task in report.tasks %}
+  <details {% if task.problem or (task.attempted and not task.full) %}open{% endif %}>
     <summary>
       <span class="number">{{ task.number }}</span>
-      <span class="name">{{ task.scenario.title }}</span>
-      <span class="points {{ 'none' if task.grade.problem else 'full' if task.grade.full else 'lost' }}">{% if task.grade.problem %}not graded{% else %}{{ task.grade.points }} of {{ task.grade.total }}{% endif %}</span>
-      <span class="time">{{ minutes(task.seconds) }} of {{ task.scenario.minutes }}:00</span>
+      <span class="name">{{ task.title }}</span>
+      <span class="points {{ 'none' if task.problem else 'full' if task.full else 'lost' }}">{% if task.problem %}not graded{% else %}{{ task.points }} of {{ task.total }}{% endif %}</span>
+      <span class="time">{{ minutes(task.seconds) }} of {{ task.minutes }}:00</span>
     </summary>
-    {% if task.grade.problem %}<p>Not graded: {{ task.grade.problem }}</p>{% endif %}
+    {% if task.problem %}<p>Not graded: {{ task.problem }}</p>{% endif %}
     {% if task.attempted == false %}<p>Nothing was changed here, so your progress stays as it was.</p>{% endif %}
     {% if task.resets %}<p>You started this task again {{ "once" if task.resets == 1 else "%d times"|format(task.resets) }}. The real exam has no button for that, as far as we know.</p>{% endif %}
     <ul class="checks">
-      {% for check in task.grade.results %}
+      {% for check in task.checks %}
       <li class="{{ 'passed' if check.passed else 'failed' }}"><span>{{ "Passed" if check.passed else "Failed" }}, {{ check.points }} {{ "point" if check.points == 1 else "points" }}:</span> {{ check.title }}{% if not check.passed %}<pre>{{ check.reason }}</pre>{% endif %}</li>
       {% endfor %}
     </ul>
-    <details class="inner"><summary>Question</summary>{{ question(task)|safe }}</details>
-    <details class="inner"><summary>Solution</summary><pre>{{ solution(task) }}</pre></details>
-    <p>Read more: {% for link in task.scenario.docs %}<a href="{{ link }}" target="_blank" rel="noopener noreferrer">{{ link.rstrip("/").rsplit("/", 1)[1].replace("-", " ") }}</a>{{ ", " if not loop.last }}{% endfor %}</p>
-    {% if task.scenario.based_on %}<p>The idea comes from: {% for link in task.scenario.based_on %}<a href="{{ link }}" target="_blank" rel="noopener noreferrer">{{ link.split("://")[-1] }}</a>{{ ", " if not loop.last }}{% endfor %}</p>{% endif %}
-    <p><a href="https://github.com/mohanedmoh/kubedryrun/issues/new?template=wrong-check.yml&amp;scenario={{ task.scenario.name }}" target="_blank" rel="noopener noreferrer">Is a check of this task wrong? Tell us</a></p>
-    {% if not open %}<p class="steps"><button type="button" data-post="/practise/{{ task.scenario.name }}">Try again</button></p>{% endif %}
+    <details class="inner"><summary>Question</summary>{{ question(task.question)|safe }}</details>
+    <details class="inner"><summary>Solution</summary><pre>{{ task.solution }}</pre></details>
+    <p>Read more: {% for link in task.docs %}<a href="{{ link }}" target="_blank" rel="noopener noreferrer">{{ link.rstrip("/").rsplit("/", 1)[1].replace("-", " ") }}</a>{{ ", " if not loop.last }}{% endfor %}</p>
+    {% if task.based_on %}<p>The idea comes from: {% for link in task.based_on %}<a href="{{ link }}" target="_blank" rel="noopener noreferrer">{{ link.split("://")[-1] }}</a>{{ ", " if not loop.last }}{% endfor %}</p>{% endif %}
+    {% if today[task.number] == "same" %}<p><a href="https://github.com/mohanedmoh/kubedryrun/issues/new?template=wrong-check.yml&amp;scenario={{ task.scenario }}" target="_blank" rel="noopener noreferrer">Is a check of this task wrong? Tell us</a></p>{% endif %}
+    {% if today[task.number] == "changed" %}<p>This question has changed since then. If you try it again, you get the new one.</p>{% endif %}
+    {% if today[task.number] == "gone" %}<p>This question is not here any more.</p>
+    {% elif not open %}<p class="steps"><button type="button" data-post="/practise/{{ task.scenario }}?exam={{ report.exam }}">Try again</button></p>{% endif %}
   </details>
   {% endfor %}
 </main>
-<p id="wait" class="banner" role="status" hidden>Preparing the task. This takes about half a minute.</p>
+{% include "ask.html" %}
 <script src="/static/report.js"></script>
 </body>
 {% endblock %}

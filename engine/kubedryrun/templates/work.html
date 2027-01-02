@@ -14,10 +14,11 @@
   {% else %}
   <h1>{{ title }}</h1>
   <p class="clock">about {{ data.minutes }} minutes</p>
-  {% if data.back %}<button type="button" id="leave">Back to the report</button>{% endif %}
+  {% if data.back %}<button type="button" id="leave">{{ data.back }}</button>{% endif %}
   {% endif %}
 </header>
 <p id="lost" class="banner" role="alert" hidden>The connection to kubedryrun is lost, and the clock has stopped. Start it again with <code>./dryrun exam</code> and open the new address.</p>
+{% for name in lost %}<p class="banner">The cluster {{ name }} was removed or replaced, so the work on it is gone.</p>{% endfor %}
 <main>
   <section class="task" aria-live="polite">
     <div class="place">
@@ -51,16 +52,7 @@
   <div class="divider" role="separator" aria-orientation="vertical" aria-label="Width of the question" tabindex="0"></div>
   <iframe src="/terminal/" title="Terminal" allow="clipboard-read; clipboard-write"></iframe>
 </main>
-<dialog id="ask">
-  <form method="dialog">
-    <h2></h2>
-    <p></p>
-    <div class="steps">
-      <button value="yes" class="main"></button>
-      <button value="no" autofocus></button>
-    </div>
-  </form>
-</dialog>
+{% include "ask.html" %}
 <script src="/static/page.js"></script>
 </body>
 {% endblock %}

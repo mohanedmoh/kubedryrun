@@ -16,7 +16,7 @@ from typing import NamedTuple
 from . import ROOT, Problem, say, snapshot, state
 from .data import read_lines
 from .exams import Exam
-from .store import save
+from .steps import WHERE, follow, log, step
 
 PREFIX = "kubedryrun-"
 ENGINE = "kubedryrun-engine"
@@ -127,6 +127,17 @@ echo POLICIES=no
 """
 
 
+# The steps of kind, and what they mean for somebody who waits. Whatever else it says is only in the log
+KIND = {
+    "Preparing nodes": "Starting the machines",
+    "Starting control-plane": "Starting Kubernetes",
+    "Installing CNI": "Installing the network",
+    "Installing StorageClass": "Installing the storage",
+    "Joining worker nodes": "Adding the second machine",
+    "Waiting": "Waiting until all machines are ready",
+}
+
+
 class Done(NamedTuple):
     code: int
     out: str
@@ -228,6 +239,7 @@ class Host:
         if self.state() in (None, "running"):
             return False
         say(f"Starting the cluster {self.name} again.")
+        step(self.name, "Starting it again")
         docker("start", *self.nodes)
         self.boot()
         return True
@@ -318,6 +330,7 @@ def build(name: str, settings: dict[str, str], use: str) -> str:
     image = f"{PREFIX}{name}:{checksum(folder, settings)}"
     if not docker("image", "inspect", "-f", "{{.Id}}", image, check=False):
         say(f"Preparing the image for {use}. This is only needed once per version.")
+        step("images", f"Preparing the one for {use}")
         recorded = dict(line.split() for line in read_lines(LOCK))
         ready = f"{versions()['REGISTRY']}/{PREFIX}{name}@{recorded.get(image)}"
         if image in recorded and download(ready):
@@ -330,6 +343,7 @@ def build(name: str, settings: dict[str, str], use: str) -> str:
             except Problem as problem:
                 end = "\n".join(problem.text.splitlines()[-25:])
                 raise Problem(f"The image for {use} could not be built.\n{explain_download(end)}") from None
+        step("images", "Ready", ready=True)
     return image
 
 
@@ -354,16 +368,26 @@ def stamp(exam: Exam, layout: str) -> str:
 # --- creating and removing clusters -----------------------------------------
 
 
+@follow()
 def ensure(exam: Exam, name: str) -> Host:
     """The cluster with this name. It is reused if it still fits, otherwise a new one is made."""
     host = Host(name)
     host.wake()
-    if host.note("stamp") != stamp(exam, exam.layout(name)):
-        return rebuild(exam, host)
+    if not fits(exam, host):
+        rebuild(exam, host)
+    step(name, "Ready", ready=True)
+    return host
+
+
+def fits(exam: Exam, host: Host) -> bool:
+    if host.note("stamp") != stamp(exam, exam.layout(host.name)):
+        return False
+    step(host.name, "Waiting until it is ready")
     # Somebody may have broken an own cluster on purpose. It is put back before each use, and that shows if it works
-    return host if name in exam.own_hosts or host.answers() else rebuild(exam, host)
+    return host.name in exam.own_hosts or host.answers()
 
 
+@follow()
 def ensure_all(exam: Exam, names: list[str]) -> dict[str, Host]:
     """Several clusters, made at the same time."""
     node_image(exam)
@@ -380,10 +404,13 @@ def wake(name: str, broken: bool = False) -> Host | None:
         return None
     host.wake()
     if not broken:
+        step(name, "Waiting until it is ready")
         host.answers()
+    step(name, "Ready", ready=True)
     return host
 
 
+@follow()
 def rebuild(exam: Exam, host: Host) -> Host:
     layout = ROOT / "clusters" / exam.layout(host.name)
     if not (layout / "kind.yaml").is_file():
@@ -392,25 +419,24 @@ def rebuild(exam: Exam, host: Host) -> Host:
     remove(*host.nodes)
     check_room(room(exam, host.name))
     say(f"Creating the cluster {host.name}. This takes about two minutes.")
+    step(host.name, "Creating the cluster")
     command = ["kind", "create", "cluster", "--name", host.cluster, "--image", image, "--config", "-"]
     # A file per cluster: kind locks it, and two clusters may start at the same time
     command += ["--kubeconfig", f"/tmp/{host.name}.kubeconfig", "--wait", "180s"]
-    env = {**os.environ, "KIND_EXPERIMENTAL_DOCKER_NETWORK": NETWORK}
-    config = (layout / "kind.yaml").read_text()
-    done = subprocess.run(command, input=config, capture_output=True, text=True, env=env)
-    if done.returncode:
-        log = save("kind.log", done.stderr)
-        raise Problem(f"The cluster did not start. {explain(done.stderr)}\nThe full log is in {log.relative_to(ROOT)}")
+    create(host, command, (layout / "kind.yaml").read_text())
 
+    step(host.name, "Setting up the machines")
     host.do(PREPARE, env={"HOST": host.name})
     for worker in host.nodes[1:]:
         key = host.do(WAY_TO_WORKER, env={"WORKER": worker})
         host.do(PREPARE_WORKER, stdin=key, node=worker)
     for addon in sorted(layout.glob("*.yaml")):  # one after the other, as traefik.yaml needs the types of the Gateway API
         if addon.name != "kind.yaml":
+            step(host.name, f"Installing {addon.stem}")
             host.do(ADD, stdin=addon.read_text())
     columns = "custom-columns=:.metadata.namespace,:.metadata.name"
     host.do(f"kubectl get deployment -A --no-headers -o {columns} > {NOTES}/deployments")
+    step(host.name, "Waiting for the add-ons")
     with ThreadPoolExecutor() as pool:
         probe = pool.submit(host.do, PROBE, namespace="kubedryrun-probe", timeout=180)
         if not host.answers(within=180):
@@ -419,9 +445,27 @@ def rebuild(exam: Exam, host: Host) -> Host:
     host.do(f"echo {policies} > {NOTES}/policies")
     snapshot.save_baseline(host)
     if host.name in exam.own_hosts:
+        step(host.name, "Saving its state")
         state.save(host)
     host.do(f"echo {stamp(exam, layout.name)} > {NOTES}/stamp")  # last, so a cluster that is only half made is never used
     return host
+
+
+def create(host: Host, command: list[str], config: str) -> None:
+    """Runs kind. What it says is in the log at once, so nobody has to wait for the end to see what it does."""
+    env, said = {**os.environ, "KIND_EXPERIMENTAL_DOCKER_NETWORK": NETWORK}, []
+    pipes = {"stdin": subprocess.PIPE, "stdout": subprocess.PIPE, "stderr": subprocess.STDOUT}
+    with subprocess.Popen(command, text=True, env=env, **pipes) as kind:
+        kind.stdin.write(config)
+        kind.stdin.close()
+        for line in kind.stdout:
+            said.append(line)
+            log(host.name, line.rstrip())
+            for name, text in KIND.items():
+                if line.startswith(f" • {name}"):
+                    step(host.name, text)
+    if kind.returncode:
+        raise Problem(f"The cluster did not start. {explain(''.join(said))}\n{WHERE}")
 
 
 def ours() -> list[str]:

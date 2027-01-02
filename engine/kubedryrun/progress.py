@@ -2,6 +2,8 @@
 
 import hashlib
 import json
+from collections.abc import Callable
+from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import NamedTuple
 
@@ -9,6 +11,7 @@ from . import ROOT, say, store
 from .exams import Exam, all_exams, load_exam
 from .grade import Grade
 from .scenarios import Scenario, counting_for
+from .score import Score, Verdict
 
 FILE = "results.jsonl"
 
@@ -23,6 +26,34 @@ class Standing(NamedTuple):
     def __str__(self):
         text = f"{self.state}, {self.points} of {self.total}" if self.state == "partly solved" else self.state
         return f"{text}, but changed since" if self.changed else text
+
+
+@dataclass(frozen=True)
+class Taken(Verdict):
+    """An exam that was finished."""
+
+    run: str
+    exam: str
+    time: datetime
+    low: float
+    high: float
+    pass_mark: int
+
+
+class Standings(NamedTuple):
+    """Where the learner stands in an exam: each scenario that counts for it, with its last result."""
+
+    exam: Exam
+    now: list[tuple[Scenario, Standing]]
+
+    def count(self, state: str, domain: str | None = None) -> int:
+        return sum(standing.state == state and domain in (None, s.domain) for s, standing in self.now)
+
+
+class Weak(NamedTuple):
+    skill: str
+    share: float  # of the points, in the last attempts
+    scenarios: list[Scenario]
 
 
 def save(scenario: Scenario, grade: Grade, *, run, mode, seconds, attempted=True, help=False, resets=0) -> None:
@@ -45,9 +76,9 @@ def save(scenario: Scenario, grade: Grade, *, run, mode, seconds, attempted=True
     store.append(FILE, json.dumps(line))
 
 
-def save_exam(run: str, score: float, pass_mark: int, not_graded: int) -> None:
-    line = {"v": 1, "type": "exam", "run": run, "score": score, "pass_mark": pass_mark, "not_graded": not_graded}
-    store.append(FILE, json.dumps(line))
+def save_exam(run: str, score: Score, not_graded: int) -> None:
+    points = {"score": float(score.low), "high": float(score.high), "pass_mark": score.pass_mark}
+    store.append(FILE, json.dumps({"v": 1, "type": "exam", "run": run, **points, "not_graded": not_graded}))
 
 
 def fingerprint(scenario: Scenario) -> str:
@@ -60,19 +91,44 @@ def fingerprint(scenario: Scenario) -> str:
     return total.hexdigest()[:12]
 
 
-def attempts() -> dict[str, list[dict]]:
-    """All attempts by scenario, the oldest first. Untouched tasks are left out."""
+def read(kind: str, take: Callable[[dict], None]) -> None:
+    """Gives all lines of this type to `take`, the oldest first."""
     path = store.STORE / FILE
-    found: dict[str, list[dict]] = {}
     for number, line in enumerate(path.read_text().splitlines() if path.is_file() else [], 1):
         try:
             entry = json.loads(line)
-            if entry["type"] == "task" and entry["attempted"]:
-                found.setdefault(entry["scenario"], []).append(entry)
+            if entry["type"] == kind:
+                take(entry)
         except (ValueError, KeyError, TypeError):
             name = path.relative_to(ROOT) if path.is_relative_to(ROOT) else path
             say(f"{name}:{number} cannot be read and is skipped")
+
+
+def attempts() -> dict[str, list[dict]]:
+    """All attempts by scenario, the oldest first. Untouched tasks are left out."""
+    found: dict[str, list[dict]] = {}
+
+    def take(entry: dict) -> None:
+        if entry["attempted"]:
+            found.setdefault(entry["scenario"], []).append(entry)
+
+    read("task", take)
     return found
+
+
+def taken() -> list[Taken]:
+    """The finished exams, the last one first."""
+    found: list[Taken] = []
+
+    def take(entry: dict) -> None:
+        exam, day, hour = entry["run"].rsplit("-", 2)
+        time = datetime.strptime(day + hour, "%Y%m%d%H%M%S").astimezone(UTC)
+        # Older lines only say how many tasks have no grade. Then nobody knows how good it could have been
+        high = entry.get("high", 100.0 if entry["not_graded"] else entry["score"])
+        found.append(Taken(entry["run"], exam, time, entry["score"], high, entry["pass_mark"]))
+
+    read("exam", take)
+    return found[::-1]
 
 
 def standing(scenario: Scenario, found: dict[str, list[dict]]) -> Standing:
@@ -119,32 +175,39 @@ def overview(skill: str | None = None) -> str:
     return "\n\n\n".join(parts)
 
 
+def standings() -> list[Standings]:
+    found = attempts()
+    return [Standings(exam, [(s, standing(s, found)) for s in counting_for(exam)]) for exam in map(load_exam, all_exams())]
+
+
+def weakest(now: list[tuple[Scenario, Standing]]) -> list[Weak]:
+    """The skills that need practice most. Solved with help counts as nothing."""
+    shares: dict[str, list[tuple[float, Scenario]]] = {}
+    for s, n in now:
+        if n.total and n.state != "solved":
+            share = 0 if n.state == "solved with help" else n.points / n.total
+            shares.setdefault(s.skills[0], []).append((share, s))
+    found = [Weak(skill, sum(share for share, _ in tried) / len(tried), [s for _, s in tried]) for skill, tried in shares.items()]
+    return sorted(found, key=lambda weak: (weak.share, weak.skill))[:5]
+
+
 def summary() -> str:
     """How much of every exam is solved, and which skills need practice most."""
-    found, parts = attempts(), []
+    parts = []
     states = ["solved", "partly solved", "not solved", "solved with help", "never tried"]
-    for exam in map(load_exam, all_exams()):
-        scenarios = counting_for(exam)
-        now = {s.name: standing(s, found) for s in scenarios}
-        solved = sum(n.state == "solved" for n in now.values())
-        lines = [f"{exam.title}: {solved} of {len(scenarios)} scenarios solved", ""]
+    for mine in standings():
+        exam = mine.exam
+        lines = [f"{exam.title}: {mine.count('solved')} of {len(mine.now)} scenarios solved", ""]
         width = max(len(domain.title) for domain in exam.domains.values())
         lines.append(" " * width + "".join(f"  {state}" for state in states))
         for domain in exam.domains.values():
-            mine = [now[s.name].state for s in scenarios if s.domain == domain.key]
-            cells = "".join(f"  {mine.count(state) or '-':>{len(state)}}" for state in states)
+            cells = "".join(f"  {mine.count(state, domain.key) or '-':>{len(state)}}" for state in states)
             lines.append(f"{domain.title:<{width}}{cells}")
 
-        shares: dict[str, list[tuple[float, str]]] = {}
-        for s in scenarios:
-            if (n := now[s.name]).total and n.state != "solved":
-                share = 0 if n.state == "solved with help" else n.points / n.total
-                shares.setdefault(s.skills[0], []).append((share, s.name))
-        weakest = sorted((sum(share for share, _ in tried) / len(tried), skill) for skill, tried in shares.items())
-        if weakest:
+        weak = weakest(mine.now)
+        if weak:
             lines += ["", "Weakest skills, by the points of your last attempts. Solved with help counts as 0%:"]
-        for share, skill in weakest[:5]:
-            names = " ".join(name for _, name in shares[skill])
-            lines.append(f"  {skill}  {share:.0%}  ./dryrun try {names}")
+        for skill, share, scenarios in weak:
+            lines.append(f"  {skill}  {share:.0%}  ./dryrun try {' '.join(s.name for s in scenarios)}")
         parts.append("\n".join(lines))
     return "\n\n".join(parts)

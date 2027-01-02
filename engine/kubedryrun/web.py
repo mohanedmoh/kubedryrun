@@ -1,20 +1,21 @@
-"""The exam page. It only answers the browser that was opened with the printed address."""
+"""The pages in the browser. They only answer the one that was opened with the printed address."""
 
 import asyncio
 import json
+import os
 import secrets
 import threading
 import traceback
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 from contextlib import suppress
-from fractions import Fraction
+from datetime import datetime
 from pathlib import Path
 from urllib.error import HTTPError, URLError
 from urllib.parse import urlsplit
 from urllib.request import Request as Press, urlopen
 
 import uvicorn
-from fastapi import FastAPI, Request, WebSocket, WebSocketDisconnect
+from fastapi import FastAPI, Query, Request, WebSocket, WebSocketDisconnect
 from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse, Response
 from fastapi.staticfiles import StaticFiles
 from jinja2 import Environment, FileSystemLoader, StrictUndefined
@@ -23,14 +24,17 @@ from starlette.requests import HTTPConnection
 from websockets.asyncio.client import connect
 from websockets.exceptions import ConnectionClosed
 
-from . import Problem, say
-from .grade import Grade
-from .hosts import ENGINE, docker
+from . import Problem, progress, reports, say, session as sessions
+from .exams import all_exams, load_exam
+from .hosts import ENGINE, Host, docker
 from .pick import Task
 from .practice import Practice
+from .progress import Standings, fingerprint
+from .reports import shown
 from .reset import Stuck
 from .scenarios import Scenario, find
 from .session import Session
+from .steps import WHERE, Steps, follow, minutes
 from .terminal import close_terminal, let_in, open_terminal
 
 HERE = Path(__file__).parent
@@ -42,73 +46,178 @@ MARKDOWN = MarkdownIt("commonmark", {"html": False})
 
 
 class Page:
-    """What the browser shows: an exam, its report, or one question to practise."""
+    """What the browser shows: an exam, its report, one question to practise, or the start page if there is one."""
 
-    def __init__(self, session: Session | None, terminal: str, key: str = "", practice: Practice | None = None):
-        self.session, self.terminal, self.practice = session, terminal, practice
+    def __init__(self, session: Session | None, terminal: str, key: str = "", practice: Practice | None = None, home: bool = False):
+        self.session, self.terminal, self.practice, self.home = session, terminal, practice, home
         self.key = key or secrets.token_urlsafe(32)
         self.wants_grade = True
         self.busy = threading.Lock()
         self.server: uvicorn.Server | None = None
+        self.waits_for = ""  # what is being prepared, for example "your exam"
+        self.steps = Steps()
+        self.failed = ""  # why the last thing did not start
+        self.thread: threading.Thread | None = None
 
     def work(self) -> None:
         """Called all the time in the background: runs the clock, and grades when it is over."""
-        if not self.session or self.session.state == "done":
+        session = self.session
+        if not session or session.state == "done":
             return
-        self.session.tick()
-        if self.session.state == "grading" and self.wants_grade:
+        session.tick()
+        if session.state == "grading" and self.wants_grade:
             self.wants_grade = False  # a cluster that does not answer is only asked again when the learner says so
-            self.session.grade()
+            session.grade()
+
+    # --- what takes a while ---
+
+    def prepare(self, what: str, action: Callable[[], None]) -> None:
+        """Does something slow in the background. Until it is done, the page shows its steps."""
+        if not self.busy.acquire(blocking=False):
+            raise Problem("Something else is still being prepared. Reload the page.")
+        self.waits_for, self.failed, self.steps = what, "", Steps()
+
+        def run() -> None:
+            try:
+                with follow() as self.steps:
+                    action()
+            except Problem as problem:
+                self.failed = str(problem)
+                if not self.closing:
+                    say(self.failed)
+            except Exception:  # whatever it is, the learner must be able to try again
+                self.failed = "kubedryrun has a problem. ./dryrun shows it."
+                if not self.closing:
+                    traceback.print_exc()
+            finally:
+                self.waits_for = ""
+                self.busy.release()
+
+        self.thread = threading.Thread(target=run, daemon=True)
+        self.thread.start()
+
+    @property
+    def closing(self) -> bool:
+        """After Ctrl+C. That stops kind and everything else too, so their problems are no news."""
+        return bool(self.server and self.server.should_exit)
+
+    def begin(self, key: str) -> None:
+        session = Session.new(key)
+        session.start()
+        self.enter(session)
+
+    def go_on(self) -> None:
+        session = sessions.load()
+        session.connect()
+        self.enter(session)
+
+    def enter(self, session: Session) -> None:
+        self.reach(session.hosts.values())
+        session.since = session.clock()  # the learner could not work until now
+        self.wants_grade = True
+        self.session = session
+
+    def practise(self, scenario: Scenario) -> None:
+        practice = Practice(scenario)
+        self.reach([practice.host])
+        self.practice = practice
+
+    def reach(self, hosts: Iterable[Host]) -> None:
+        """Lets the terminal log in to these hosts. If there is one already, the shell in it stays."""
+        if not self.terminal:
+            self.terminal = open_terminal(list(hosts))
+            return
+        for host in hosts:
+            let_in(host)
+
+    @property
+    def at_home(self) -> bool:
+        return self.home and not (self.session or self.practice or self.waits_for)
+
+    def go_home(self) -> None:
+        self.session, self.practice, self.terminal, self.failed = None, None, "", ""
+        close_terminal()
+
+    # --- what the browser gets ---
 
     def html(self) -> str:
+        if self.waits_for:
+            return render("waiting.html", what=self.waits_for, steps=self.steps.data(), time=self.steps.time, where=WHERE)
         if self.practice:
             return self.practice_page()
+        if not self.session:
+            return self.home_page()
         if self.session.state == "running":
             return self.exam_page()
         graded = all(task.grade for task in self.session.tasks) and not self.wants_grade
         if self.session.state == "done" or graded:
-            return self.report_page()
-        return TEMPLATES.get_template("grading.html").render(exam=self.session.exam, count=len(self.session.tasks))
+            return self.report_page(reports.report(self.session), open=self.session.state != "done")
+        return render("grading.html", exam=self.session.exam, count=len(self.session.tasks))
 
     def exam_page(self) -> str:
         exam = self.session.exam
         # Only what a candidate may know: no names, no titles, no checks and no solutions
         tasks = [
-            {"number": t.number, "host": t.host, "own": t.scenario.own_cluster, "question": question(t.scenario)}
+            {"number": t.number, "host": t.host, "own": t.scenario.own_cluster, "question": question(t.scenario.question)}
             for t in self.session.tasks
         ]
         data = {"mode": "exam", "tasks": tasks, "state": self.state()}
-        return self.work_page(exam.title, data, exam.docs)
+        return self.work_page(exam.title, data, exam.docs, () if self.session.paused else sorted(self.session.lost))
 
     def practice_page(self) -> str:
         scenario = self.practice.scenario
-        task = {"number": 1, "host": self.practice.host.name, "question": question(scenario)}
-        back = bool(self.session)
+        task = {"number": 1, "host": self.practice.host.name, "question": question(scenario.question)}
+        back = "Back to the report" if self.session else "Back to the start page" if self.home else ""
         data = {"mode": "practice", "tasks": [task], "title": scenario.title, "minutes": scenario.minutes, "back": back}
         return self.work_page(scenario.title, data, scenario.docs)
 
-    def work_page(self, title: str, data: dict, docs: list[str]) -> str:
+    def work_page(self, title: str, data: dict, docs: list[str], lost: Iterable[str] = ()) -> str:
         links = [(urlsplit(link).netloc + urlsplit(link).path.rstrip("/"), link) for link in docs]
-        return TEMPLATES.get_template("work.html").render(title=title, data=data, docs=links)
+        return render("work.html", title=title, data=data, docs=links, lost=lost)
 
-    def report_page(self) -> str:
-        session = self.session
-        return TEMPLATES.get_template("report.html").render(
-            exam=session.exam,
-            score=session.score(),
-            tasks=session.tasks,
-            open=session.state != "done",
-            minutes=clock,
-            solution=lambda task: task.scenario.solutions[0].read_text().strip(),
-            question=lambda task: question(task.scenario),
-            percent=lambda part: f"{float(part * 100):.4g}%",
-            part=lambda grade: Fraction(grade.points, grade.total),
+    def report_page(self, report: dict, open: bool = False, taken: datetime | None = None) -> str:
+        """`open` if the result can still change. An earlier exam also says when it was."""
+        return render(
+            "report.html",
+            report=report,
+            open=open,
+            taken=taken,
+            home=self.home,
+            failed=self.failed,
+            today={task["number"]: today(task, report["exam"]) for task in report["tasks"]},
+            minutes=minutes,
+            question=question,
+            percent=lambda part: f"{part * 100:.4g}%",
+        )
+
+    def home_page(self) -> str:
+        """While an exam is unfinished, this names no question either: it may be one of that exam."""
+        last, problem = None, ""
+        try:
+            last = sessions.load()
+        except Problem as error:
+            problem = str(error)
+        unfinished = last if last and last.state != "done" else None
+        titles = {key: load_exam(key).title for key in all_exams()}
+        known = reports.known()
+        return render(
+            "home.html",
+            failed=self.failed,
+            problem=problem,
+            unfinished=unfinished,
+            locked=bool(unfinished or problem),
+            exams=[about(standings) for standings in progress.standings()],
+            taken=[(exam, titles.get(exam.exam, exam.exam), exam.run in known) for exam in progress.taken()],
+            tried=len(progress.attempts()),
+            hours=lambda seconds: f"{seconds // 3600}:{seconds // 60 % 60:02}:{seconds % 60:02}",
         )
 
     def state(self) -> dict:
         session = self.session
+        if self.waits_for:
+            return {"state": "starting", **self.steps.data()}
         if self.practice or not session:
-            return {"state": "practice"}
+            return {"state": "practice" if self.practice else "home"}
         return {
             "state": session.state,
             "left": session.seconds_left(),
@@ -119,25 +228,32 @@ class Page:
         }
 
 
-def question(scenario: Scenario) -> str:
-    return MARKDOWN.render(scenario.question)
+def render(template: str, **values) -> str:
+    return TEMPLATES.get_template(template).render(**values)
 
 
-def clock(seconds: float) -> str:
-    minutes, rest = divmod(round(seconds), 60)
-    return f"{minutes}:{rest:02}"
+def question(text: str) -> str:
+    return MARKDOWN.render(text)
 
 
-def shown(grade: Grade, attempted: bool) -> dict:
-    checks = [{"title": r.title, "points": r.points, "passed": r.passed, "reason": r.reason} for r in grade.results]
-    return {
-        "points": grade.points,
-        "total": grade.total,
-        "full": grade.full,
-        "problem": grade.problem,
-        "attempted": attempted,
-        "checks": checks,
-    }
+def today(task: dict, exam: str) -> str:
+    """Whether a question of an earlier exam is still there, and still the same."""
+    try:
+        return "same" if fingerprint(find(task["scenario"], exam=exam)) == task["hash"] else "changed"
+    except Problem:
+        return "gone"
+
+
+def about(standings: Standings) -> dict:
+    """What the start page shows about an exam."""
+    exam, now = standings
+    skills = {skill: text for domain in exam.domains.values() for skill, text in domain.skills.items()}
+    domains = []
+    for domain in exam.domains.values():
+        count = sum(scenario.domain == domain.key for scenario, _ in now)
+        domains.append({"title": domain.title, "weight": domain.weight, "solved": standings.count("solved", domain.key), "count": count})
+    weakest = [(skills[weak.skill], weak.share, weak.scenarios) for weak in progress.weakest(now)]
+    return {"exam": exam, "solved": standings.count("solved"), "count": len(now), "domains": domains, "weakest": weakest}
 
 
 def create_app(page: Page) -> FastAPI:
@@ -188,16 +304,20 @@ def create_app(page: Page) -> FastAPI:
     app.mount("/static", StaticFiles(directory=HERE / "static"))
 
     def exam(state: str) -> Session:
-        if page.practice or not page.session or page.session.state != state:
+        if page.waits_for or page.practice or not page.session or page.session.state != state:
             raise Problem("This is not possible at the moment. Reload the page.")
         return page.session
+
+    def only_at_home() -> None:
+        if not page.at_home:
+            raise Problem("This is only possible on the start page. Reload the page.")
 
     def task(number: int) -> Task | None:
         tasks = exam("running").tasks
         return tasks[number - 1] if 1 <= number <= len(tasks) else None
 
-    def nothing() -> JSONResponse:
-        return JSONResponse({"problem": "There is no such task."}, 404)
+    def nothing(what: str = "task") -> JSONResponse:
+        return JSONResponse({"problem": f"There is no such {what}."}, 404)
 
     @app.get("/", response_class=HTMLResponse)
     def show():
@@ -211,20 +331,26 @@ def create_app(page: Page) -> FastAPI:
 
     # It goes through the page, so there is one port to open, one key, and one guard
 
+    def ttyd(path: str = ""):
+        if not page.terminal:
+            raise Problem("There is no terminal at the moment.")
+        return urlopen(page.terminal + path)
+
     @app.get("/terminal/", response_class=HTMLResponse)
     def terminal():
-        with urlopen(page.terminal) as answer:
+        with ttyd() as answer:
             return answer.read()
 
     @app.get("/terminal/token")
     def token():
-        with urlopen(page.terminal + "token") as answer:
+        with ttyd("token") as answer:
             return Response(answer.read(), media_type="application/json")
 
     @app.websocket("/terminal/ws")
     async def shell(browser: WebSocket):
         # The guard above does not see this kind of request
-        if not (local(browser) and from_the_page(browser) and is_key(browser.cookies.get(COOKIE, ""))):
+        allowed = local(browser) and from_the_page(browser) and is_key(browser.cookies.get(COOKIE, ""))
+        if not (allowed and page.terminal):
             return await browser.close(1008)
         async with connect("ws" + page.terminal.removeprefix("http") + "ws", subprotocols=["tty"]) as ttyd:
             await browser.accept("tty")
@@ -246,6 +372,54 @@ def create_app(page: Page) -> FastAPI:
             await asyncio.wait([typing, printing])
             if typing in waiting:  # the shell has ended, and the browser is still there. It then offers a new one
                 await browser.close()
+
+    # --- the start page ---
+
+    @app.post("/exam/{key}")
+    def begin(key: str):
+        only_at_home()
+        if key not in all_exams():
+            return nothing("exam")
+        sessions.protect()
+        page.prepare("your exam", lambda: page.begin(key))
+        return {}
+
+    @app.post("/continue")
+    def go_on():
+        only_at_home()
+        if not sessions.unfinished():
+            raise Problem("There is no unfinished exam. Reload the page.")
+        page.prepare("your exam", page.go_on)
+        return {}
+
+    @app.post("/discard")
+    def discard():
+        only_at_home()
+        sessions.discard()
+        return {}
+
+    @app.post("/clear")
+    def clear():
+        only_at_home()
+        sessions.clear()
+        return {}
+
+    @app.get("/reports/{run}", response_class=HTMLResponse)
+    def report(run: str):
+        if not page.at_home or sessions.unfinished():
+            return RedirectResponse("/", 303)  # the exam that is open may have the same questions
+        found = reports.load(run)
+        taken = {exam.run: exam.time for exam in progress.taken()}
+        return page.report_page(found, taken=taken.get(run)) if found else nothing("report")
+
+    @app.post("/home")
+    def home():
+        if page.home and page.session:
+            exam("done")
+        else:
+            only_at_home()
+        page.go_home()
+        return {}
 
     # --- during the exam ---
 
@@ -301,12 +475,17 @@ def create_app(page: Page) -> FastAPI:
         return page.state()
 
     @app.post("/practise/{name}")
-    def practise(name: str):
-        exam("done")
-        with page.busy:
-            practice = Practice(find(name, exam=page.session.exam.key))
-            let_in(practice.host)
-            page.practice = practice
+    def practise(name: str, key: str = Query("", alias="exam")):
+        """After an exam it stays on its hosts. From the start page, the address says whose hosts to use."""
+        if page.session:
+            key = exam("done").exam.key
+        else:
+            only_at_home()
+        if key not in all_exams():
+            return nothing("exam")
+        sessions.protect()
+        scenario = find(name, exam=key)
+        page.prepare("the question", lambda: page.practise(scenario))
         return {}
 
     # --- practice ---
@@ -336,6 +515,8 @@ def create_app(page: Page) -> FastAPI:
     def leave():
         if page.session:
             page.practice = None
+        elif page.home and page.practice:
+            page.go_home()
         return {}
 
     return app
@@ -375,8 +556,12 @@ def serve(page: Page) -> None:
     say(f"\nOpen this address in your browser:\n\n  http://localhost:{port}/?key={page.key}\n")
     if page.session and page.session.state == "running":
         say("Ctrl+C stops the clock and closes the page. Your work stays, and ./dryrun exam goes on with it.")
+    elif page.home:
+        say("Ctrl+C closes the page. An exam then stops its clock, and you can go on with it later.")
     else:
         say("Ctrl+C closes the page.")
+    if page.session:
+        page.session.since = page.session.clock()  # the learner could not work until now
     stop = keep_working(page)
     try:
         page.server.run()
@@ -386,6 +571,10 @@ def serve(page: Page) -> None:
         stop()
         close_terminal()
         KEY.unlink()
+        if page.thread and page.thread.is_alive():
+            # A command that Docker runs seems to succeed when Ctrl+C stops it, so the thread would go on with the rest
+            say("Stopped.")
+            os._exit(0)
 
 
 def press(path: str) -> dict:

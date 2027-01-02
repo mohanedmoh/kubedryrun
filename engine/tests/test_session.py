@@ -1,11 +1,12 @@
 import json
 import shutil
 import threading
+import time
 from fractions import Fraction
 
 import pytest
 
-from kubedryrun import Problem, cli, exams as exams_module, progress, reset, session, store
+from kubedryrun import Problem, cli, exams as exams_module, progress, reset, session, steps, store
 from kubedryrun.exams import load_exam
 from kubedryrun.grade import Grade, Result
 from kubedryrun.scenarios import find
@@ -34,11 +35,39 @@ def test_a_new_exam_prepares_its_hosts_and_then_starts_the_clock(world, clock, e
     assert exam.state == "running" and exam.seconds_left() == 30 * 60
 
 
+def test_a_start_counts_the_tasks_and_does_not_name_them(world, monkeypatch):
+    monkeypatch.setattr(steps, "logged", False)
+    exam = Session.new("demo", seed=7)
+    with steps.follow() as now:
+        exam.start()
+        assert now.data()["lines"] == [{"name": "tasks", "text": "Ready", "ready": True}]
+    log = (store.STORE / "kind.log").read_text()
+    assert "tasks  0 of 2 are ready" in log and "tasks  2 of 2 are ready" in log
+    assert not any(task.scenario.name in log for task in exam.tasks)
+
+
 def test_a_broken_setup_does_not_start_an_exam(world, monkeypatch):
     monkeypatch.setattr(session, "grade", lambda host, scenario, wait: Grade([Result(True, 4, "all", "")], 4))
     with pytest.raises(Problem, match="already gives points before any work"):
         Session.new("demo", seed=7).start()
     assert session.load() is None
+
+
+def test_after_a_task_that_cannot_start_no_other_one_is_begun(world, monkeypatch):
+    begun = []
+
+    def start(host, scenario):
+        begun.append(scenario)
+        if len(begun) == 1:
+            raise Problem("An image could not be downloaded.")
+        time.sleep(0.3)
+
+    monkeypatch.setattr(session, "start", start)
+    exam = Session.new("demo", seed=7)
+    exam.tasks = exam.tasks * 10
+    with pytest.raises(Problem, match="could not be downloaded"):
+        exam.start()
+    assert len(begun) < 10  # eight at a time
 
 
 def test_too_few_scenarios_give_a_shorter_exam(world, exams, change):
@@ -295,6 +324,21 @@ def test_a_reset_that_gets_stuck_changes_nothing_else(running, monkeypatch):
     with pytest.raises(reset.Stuck):
         running.reset(1)
     assert running.tasks[0].resets == 0 and running.state == "running"
+
+
+@pytest.mark.parametrize("again", [lambda exam: exam.reset(2), lambda exam: exam.rebuild("tea02")])
+def test_a_reset_that_fails_does_not_name_the_question(running, monkeypatch, again):
+    """The name is often half of the answer."""
+    scenario = running.tasks[1].scenario
+
+    def broken(*args):
+        raise Problem(f"{scenario.name}: this took longer than two minutes", scenario.path / "setup.sh")
+
+    monkeypatch.setattr(session, "reset_scenario", broken)
+    monkeypatch.setattr(session, "rebuild", lambda exam, host: host)
+    monkeypatch.setattr(session, "start", broken)
+    with pytest.raises(Problem, match="^task 2: this took longer than two minutes$"):
+        again(running)
 
 
 def test_a_new_cluster_in_the_exam_stops_the_clock(running, clock, world, monkeypatch):
