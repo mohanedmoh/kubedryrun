@@ -143,8 +143,9 @@ class Done(NamedTuple):
 
     @property
     def reason(self) -> str:
-        """The last things it said, to explain a failure."""
-        return "\n".join((self.err.strip() or self.out.strip()).splitlines()[-5:]) or f"exit code {self.code}"
+        """The last things it said, to explain a failure. curl and wget may show the address of a proxy."""
+        said = proxy.hide_login(self.err.strip() or self.out.strip())
+        return "\n".join(said.splitlines()[-5:]) or f"exit code {self.code}"
 
 
 class Host:
@@ -289,7 +290,7 @@ def docker(*arguments: str, check=True, timeout=None, stdin: str | None = None) 
     except subprocess.TimeoutExpired:
         raise Problem(f"docker {arguments[0]} does not answer") from None
     if done.returncode and check:
-        raise Problem(f"docker {arguments[0]} failed: {done.stderr.strip()}")
+        raise Problem(f"docker {arguments[0]} failed: {proxy.hide_login(done.stderr.strip())}")
     return "" if done.returncode else done.stdout.strip()
 
 
@@ -471,7 +472,7 @@ def create(host: Host, command: list[str], config: str) -> None:
     with subprocess.Popen(command, text=True, env=env, **pipes) as kind:
         kind.stdin.write(config)
         kind.stdin.close()
-        for line in kind.stdout:
+        for line in map(proxy.hide_login, kind.stdout):  # it shows the whole command that failed
             said.append(line)
             log(host.name, line.rstrip())
             for name, text in KIND.items():
@@ -546,7 +547,6 @@ def explain_download(output: str) -> str:
 
 
 def explain(output: str) -> str:
-    output = proxy.hide_login(output)  # kind shows the whole command that failed
     if "no space left on device" in output:
         return "The disk is full. See what Docker uses with: docker system df"
     if "too many open files" in output:

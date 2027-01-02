@@ -2,7 +2,7 @@ import shutil
 
 import pytest
 
-from kubedryrun import ROOT, Problem, hosts, proxy, store
+from kubedryrun import ROOT, Problem, hosts, proxy
 from kubedryrun.exams import load_exam
 
 from fakes import COMPANY, PARTNER
@@ -165,12 +165,18 @@ def test_a_build_gets_the_proxy_without_its_password_and_the_certificates(way_ou
     assert steps and all("--mount=type=secret,id=certificates export SSL_CERT_FILE=" in step for step in steps)
 
 
-def test_the_password_of_a_proxy_is_not_in_a_message_or_a_log(way_out, monkeypatch, tmp_path):
-    way_out(HTTPS_PROXY="http://me:secret@proxy:3128")
-    monkeypatch.setattr(store, "STORE", tmp_path / "store")
-    error = 'ERROR: command "docker run -e HTTPS_PROXY=http://me:secret@proxy:3128 -e https_proxy=http://me:secret@proxy:3128" failed'
-    assert "secret" not in hosts.explain(error) and "@proxy:3128" in hosts.explain(error)
-    assert "secret" not in store.save("kind.log", error).read_text()
+def test_the_login_of_a_proxy_is_not_in_what_docker_and_a_host_say(way_out, monkeypatch, tmp_path):
+    """curl and wget show the whole address if something is wrong with it, also while an image is built."""
+    way_out(HTTPS_PROXY="http://me:secret/x@proxy:3128")
+    error = "curl: (5) Unsupported proxy syntax in 'http://me:secret/x@proxy:3128': Port number was not a decimal number"
+    (tmp_path / "docker").write_text('#!/bin/sh\necho "$ERROR" >&2\nexit 1\n')
+    (tmp_path / "docker").chmod(0o755)
+    monkeypatch.setenv("PATH", f"{tmp_path}:/usr/bin:/bin")
+    monkeypatch.setenv("ERROR", error)
+    with pytest.raises(Problem, match="proxy syntax in 'http://...@proxy:3128'"):
+        hosts.docker("build")
+    with pytest.raises(Problem, match="proxy syntax in 'http://...@proxy:3128'"):
+        hosts.Host("tea01").do("curl https://tea.example")
 
 
 HEAD = 'failed to resolve reference "x:1": unexpected status from HEAD request to https://x/v2/x/manifests/1: '

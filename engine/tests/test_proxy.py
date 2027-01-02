@@ -2,7 +2,7 @@ import subprocess
 
 import pytest
 
-from kubedryrun import Problem, cli, proxy
+from kubedryrun import Problem, cli, proxy, store
 
 from fakes import COMPANY, PARTNER
 
@@ -54,3 +54,15 @@ def test_the_login_for_a_proxy_is_hidden(way_out):
     way_out(HTTP_PROXY="me:secret@proxy:3128", HTTPS_PROXY="http://me:other%40secret@proxy:3128")
     text = "-e HTTP_PROXY=me:secret@proxy:3128 -e HTTPS_PROXY=http://me:other%40secret@proxy:3128 and me@example.com"
     assert proxy.hide_login(text) == "-e HTTP_PROXY=...@proxy:3128 -e HTTPS_PROXY=http://...@proxy:3128 and me@example.com"
+
+
+def test_a_name_without_a_password_is_only_hidden_in_the_address_of_the_proxy(way_out):
+    way_out(HTTP_PROXY="http://me@proxy:3128/")
+    assert proxy.hide_login("me@tea.example, http://me@proxy:3128") == "me@tea.example, http://...@proxy:3128"
+
+
+def test_what_the_engine_keeps_for_the_learner_stays_as_it_is(way_out, monkeypatch, tmp_path):
+    way_out(HTTP_PROXY="http://me:secret@proxy:3128")
+    monkeypatch.setattr(store, "STORE", tmp_path)
+    question = "Write http://me:secret@proxy:3128 into the file"
+    assert store.save("exam.json", question).read_text() == question

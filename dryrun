@@ -25,10 +25,26 @@ why() {
   esac
 }
 
+# The same text without the login for a proxy. curl and wget show it if something is wrong with the address.
+hide_login() {
+  text=$1
+  for address in "${HTTP_PROXY:-}" "${http_proxy:-}" "${HTTPS_PROXY:-}" "${https_proxy:-}"; do
+    case $address in *@*) ;; *) continue ;; esac
+    login=${address%@*}@ hidden=''
+    login=${login#*://}
+    while case $text in *"$login"*) ;; *) false ;; esac; do
+      hidden=$hidden${text%%"$login"*}...@
+      text=${text#*"$login"}
+    done
+    text=$hidden$text
+  done
+  printf '%s\n' "$text"
+}
+
 # A ready-made image. If it cannot be downloaded it is built, so this only says what happened.
 download() {
   error=$($limit docker pull -q "$1" 2>&1 >/dev/null) && return
-  [ $doctor = yes ] || printf '%s\n' "$error" >&2
+  [ $doctor = yes ] || hide_login "$error" >&2
   printf '%s\n' "The ready-made image could not be downloaded, so it is built here instead. $(why "$error")" >&2
   return 1
 }
@@ -164,7 +180,7 @@ prepare() {
   fi
 }
 if ! prepare; then
-  end=$(printf '%s\n' "$log" | tail -n 25) # only the end of the log is needed
+  end=$(hide_login "$(printf '%s\n' "$log" | tail -n 25)") # only the end of the log is needed
   hint=$(why "$end")
   [ $doctor = no ] ||
     report "The image of the engine cannot be prepared" "${hint:+$hint }Run ./dryrun lint, which shows the reason."

@@ -206,6 +206,11 @@ test_that "a build gets the proxy too"
 dry IMAGE=missing HTTPS_PROXY=http://me:secret@proxy:3128 -- lint
 has "[--build-arg] [https_proxy]" "$log"; hasnt secret "$log"
 
+test_that "the login of a proxy is not in what is shown of a failed build"
+echo "curl: (5) Unsupported proxy syntax in 'http://me:se*[cret/x@proxy:3128' and in 'http://me:se*[cret/x@proxy:3128'" > "$says"
+dry IMAGE=missing BUILD=fails "SAYS=$says" "https_proxy=http://me:se*[cret/x@proxy:3128" -- lint
+is 1 "$code"; has "in 'http://...@proxy:3128' and in 'http://...@proxy:3128'" "$out"; hasnt cret "$out"
+
 test_that "a proxy on this machine gets the name that it has in a container"
 dry SYSTEM=Darwin HTTP_PROXY=http://me:secret@localhost:3128/ HTTPS_PROXY=127.0.0.1:3129 -- test
 has "proxies: http://me:secret@host.docker.internal:3128/ host.docker.internal:3129" "$out"
