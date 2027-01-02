@@ -15,10 +15,14 @@ There are 122 questions so far, and 45 of them count for more than one exam: the
 You only need [Docker](https://docs.docker.com/get-docker/). Everything else runs in containers.
 
 ```sh
-git clone https://github.com/mohanedmoh/kubedryrun
+curl -fsSL https://raw.githubusercontent.com/mohanedmoh/kubedryrun/main/install.sh | sh
 cd kubedryrun
 ./dryrun exam ckad
 ```
+
+The line runs [install.sh](install.sh), which puts the latest release into the folder `kubedryrun`. To update, run the same line again in the same place: your results stay, and the old folder is kept next to the new one.
+
+If you want to add questions, use `git clone https://github.com/mohanedmoh/kubedryrun` instead of the first line, and update with `git pull`.
 
 For the CKA, it is `./dryrun exam cka`, and for the CKS `./dryrun exam cks`.
 
@@ -129,7 +133,7 @@ Three topics of the CKS are missing here: AppArmor, encryption with Cilium, and 
 docker image ls --format '{{.Repository}}:{{.Tag}}' 'kubedryrun*' | xargs docker rmi
 ```
 
-Then delete the folder.
+Then delete the folder, and the old folders that updates have kept next to it.
 
 ## Thanks
 
