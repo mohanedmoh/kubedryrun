@@ -133,6 +133,9 @@ find_way_out() {
 If it is a DER file, this makes a PEM file from it: openssl x509 -inform der -in <old file> -out <new file>"
 }
 
+# doctor goes on without them if something is wrong, because it has more to report
+way_out() { if [ $doctor = no ] || (find_way_out); then find_way_out; fi; }
+
 # In a container, "localhost" is the container itself. Only Docker on a desktop has a name for this machine.
 from_inside() {
   address=$(printf '%s\n' "$1" | sed -E 's#^(([A-Za-z0-9]+://)?(.*@)?)(localhost|127\.[0-9.]+|\[::1\])([:/]|$)#\1host.docker.internal\5#')
@@ -169,7 +172,7 @@ prepare() {
   if [ -n "$digest" ] && download "$ready"; then
     docker tag "$ready" "$image"
   else
-    find_way_out
+    way_out
     if [ -n "$certificates" ]; then
       # Every step of the build gets the file, and nothing of it stays in the image
       log=$(sed 's#^RUN #&--mount=type=secret,id=certificates export SSL_CERT_FILE=/run/secrets/certificates; #' \
@@ -199,6 +202,16 @@ case $(docker info --format '{{.SecurityOptions}}') in
     ;;
 esac
 
+set -- "$image" "$@"
+if [ "$clusters" = yes ] || [ $doctor = yes ]; then
+  way_out
+  if [ -n "$http$https" ]; then
+    export HTTP_PROXY="$http" HTTPS_PROXY="$https" NO_PROXY="$direct"
+    set -- -e HTTP_PROXY -e HTTPS_PROXY -e NO_PROXY "$@"
+  fi
+  [ -z "$certificates" ] || set -- -e SSL_CERT_FILE=/certificates.pem -v "$certificates:/certificates.pem:ro" "$@"
+fi
+
 # Next to a running one, and without its name: doctor only looks. So it does not touch an exam.
 if [ $doctor = yes ]; then
   disk=0
@@ -208,21 +221,14 @@ if [ $doctor = yes ]; then
   code=0
   docker run --rm --init -v "$repo:/repo:ro" -v "$socket:/var/run/docker.sock" \
     -e KUBEDRYRUN_VERSION="$version" -e KUBEDRYRUN_HOST="$machine" -e KUBEDRYRUN_CLIENT="$client" \
-    -e KUBEDRYRUN_HOST_DISK="$disk" "$image" "$@" || code=$?
+    -e KUBEDRYRUN_HOST_DISK="$disk" "$@" || code=$?
   case $code in 0 | 1 | 130) exit "$code" ;; esac
   report "The engine container did not start (code $code)" "The message above says why. Remove names before you paste it."
 fi
 
-set -- "$image" "$@"
 if [ "$clusters" = yes ]; then
   docker rm "$engine" >/dev/null 2>&1 || true # left over after a crash; a running one stays
   set -- --name "$engine" -v "$socket:/var/run/docker.sock" "$@"
-  find_way_out
-  if [ -n "$http$https" ]; then
-    export HTTP_PROXY="$http" HTTPS_PROXY="$https" NO_PROXY="$direct"
-    set -- -e HTTP_PROXY -e HTTPS_PROXY -e NO_PROXY "$@"
-  fi
-  [ -z "$certificates" ] || set -- -e SSL_CERT_FILE=/certificates.pem -v "$certificates:/certificates.pem:ro" "$@"
 else
   set -- --network none --user "$user" "$@"
 fi

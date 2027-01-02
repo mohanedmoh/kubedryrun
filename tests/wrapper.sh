@@ -278,6 +278,17 @@ is 0 "$code"; has "[run]" "$log"; has "[/var/run/docker.sock:/var/run/docker.soc
 has "[KUBEDRYRUN_CLIENT=29.1.0]" "$log"; has "[KUBEDRYRUN_HOST=Linux x86_64]" "$log"; has "[doctor]" "$log"
 hasnt "[--name]" "$log"; hasnt "[--network]" "$log"; hasnt "[rm] [kubedryrun" "$log"; hasnt "[-p]" "$log"
 
+test_that "doctor asks the network in the same way as the other commands"
+dry HTTPS_PROXY=http://me:secret@proxy:3128 "KUBEDRYRUN_CA=$tmp/company.pem" -- doctor
+has "[-e] [HTTPS_PROXY]" "$log"; has "[-v] [$tmp/company.pem:/certificates.pem:ro]" "$log"; hasnt secret "$log"
+
+test_that "doctor still reports when the proxy or the certificate cannot be used"
+for wrong in HTTPS_PROXY=http://localhost:3128 "KUBEDRYRUN_CA=$tmp/nowhere.pem"; do
+  dry IMAGE=missing "$wrong" -- doctor
+  is 0 "$code"; has "[doctor]" "$log"; hasnt _PROXY "$log"; hasnt certificates "$log"
+done
+has "KUBEDRYRUN_CA must be a file" "$out"
+
 test_that "doctor knows the version that install.sh has put there"
 echo v9.8.7 > "$repo/.installed-release"
 dry -- doctor
