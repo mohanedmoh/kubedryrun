@@ -209,6 +209,13 @@ def test_the_page_knows_which_reset_stops_the_clock(client, page):
     assert text.count('"own": true') == 1 and text.count('"own": false') == 1
 
 
+def test_a_cluster_that_is_just_put_back_is_not_called_lost(client, page):
+    page.session.lost = {"tea01"}
+    assert "the work on it is gone" in client.get("/").text
+    page.session.paused = True
+    assert "the work on it is gone" not in client.get("/").text
+
+
 def test_the_terminal_can_still_log_in_after_a_reset_that_made_a_new_cluster(client, page, monkeypatch):
     task = page.session.tasks[0]
     task.scenario, known = replace(task.scenario, own_cluster=True), []
@@ -673,7 +680,7 @@ def served(page, monkeypatch, tmp_path):
     monkeypatch.setattr(web, "close_terminal", lambda: None)
     monkeypatch.setattr(web, "KEY", tmp_path / "key")
 
-    def during(action):
+    def during(action, page=page):
         found = []
 
         def other_command():
@@ -715,6 +722,23 @@ def test_a_problem_on_the_page_reaches_the_other_command(served, monkeypatch):
     monkeypatch.setattr("kubedryrun.session.reset_scenario", stuck)
     found = served(lambda: web.press("/reset/1"))
     assert "Pod x cannot be removed from tea01." in found and "The page can build" in found
+
+
+def test_the_clock_starts_when_the_page_opens(served, page, clock):
+    clock.now += 180  # the image of the terminal had to be downloaded
+    served(page.work)
+    assert page.session.seconds_left() == 30 * 60
+
+
+def test_ctrl_c_does_not_wait_for_what_is_being_prepared(served, start, monkeypatch, capsys):
+    """A command that Docker runs seems to succeed when Ctrl+C stops it, so the rest would go on."""
+    go, ended = threading.Event(), []
+    monkeypatch.setattr(web.os, "_exit", ended.append)
+    served(lambda: start.prepare("your exam", lambda: go.wait(5) and 1 / 0), start)
+    assert ended == [0] and "Stopped." in capsys.readouterr().err
+    go.set()
+    start.thread.join()
+    assert "Traceback" not in capsys.readouterr().err
 
 
 def test_without_the_page_the_other_command_says_so(served):

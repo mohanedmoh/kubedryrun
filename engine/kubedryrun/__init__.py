@@ -24,7 +24,8 @@ class Problem(Exception):
 def say(text: str) -> None:
     """Tells the user what is going on. Not part of a command's result, so it goes to stderr."""
     under = "\x1b[J" if can_draw() else ""  # removes the lines that steps.py draws under the last text
-    print(under + text, file=sys.stderr, flush=True)
+    sys.stderr.write(f"{under}{text}\n")  # in one piece, because several clusters may say something at the same time
+    sys.stderr.flush()
 
 
 def can_draw() -> bool:

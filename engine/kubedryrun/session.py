@@ -9,8 +9,9 @@ import random
 import shutil
 import threading
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
 from concurrent.futures import ThreadPoolExecutor, as_completed
+from contextlib import contextmanager
 from dataclasses import asdict, replace
 from datetime import datetime
 from fractions import Fraction
@@ -90,9 +91,13 @@ class Session:
         with ThreadPoolExecutor(8) as pool:
             list(pool.map(lambda host: reset_host(self.exam, host), self.hosts.values()))
             started = [pool.submit(start, self.hosts[task.host], task.scenario) for task in self.tasks]
-            for ready, task in enumerate(as_completed(started), 1):
-                task.result()
-                step("tasks", f"{ready} of {waiting} are ready")  # no names, because the learner reads this
+            try:
+                for ready, task in enumerate(as_completed(started), 1):
+                    task.result()
+                    step("tasks", f"{ready} of {waiting} are ready")  # no names, because the learner reads this
+            except BaseException:  # also Ctrl+C. Without this, all the others would still be started
+                pool.shutdown(wait=False, cancel_futures=True)
+                raise
         step("tasks", "Checking that none of them gives points yet")
         self.check_start(self.tasks)
         step("tasks", "Ready", ready=True)
@@ -176,8 +181,9 @@ class Session:
             if task.host not in self.hosts:
                 raise Stuck(f"The cluster {task.host} is gone, and the work on it too.")
             others = [t.scenario.namespace for t in self.tasks if t.host == task.host and t is not task]
-            strays = reset_scenario(self.hosts[task.host], task.scenario, others)
-            self.check_start([task])
+            with nameless([task]):
+                strays = reset_scenario(self.hosts[task.host], task.scenario, others)
+                self.check_start([task])
             task.resets += 1
             self.save()
             return strays
@@ -200,9 +206,10 @@ class Session:
                     host = rebuild(self.exam, host)
                 self.hosts[name] = host
                 tasks = [task for task in self.tasks if task.host == name]
-                with ThreadPoolExecutor(8) as pool:
-                    list(pool.map(lambda task: start(host, task.scenario), tasks))
-                self.check_start(tasks)
+                with nameless(tasks):
+                    with ThreadPoolExecutor(8) as pool:
+                        list(pool.map(lambda task: start(host, task.scenario), tasks))
+                    self.check_start(tasks)
                 for task in tasks:
                     task.resets += 1
                 self.clusters[name] = host.identity() or ""
@@ -313,6 +320,20 @@ def load(clock: Callable[[], float] = time.monotonic) -> Session | None:
             f"The last exam cannot be read ({error}). To give it up: ./dryrun exam --discard", path
         ) from None
     return session
+
+
+@contextmanager
+def nameless(tasks: list[Task]) -> Iterator[None]:
+    """A problem during an exam must not name a question, because the name is often half of the answer."""
+    try:
+        yield
+    except Stuck:
+        raise
+    except Problem as problem:
+        text = problem.text
+        for task in tasks:
+            text = text.replace(task.scenario.name, f"task {task.number}")
+        raise Problem(text) from None
 
 
 def unfinished() -> bool:
