@@ -27,6 +27,7 @@ jobs:
         persist-credentials: false
     - run: shellcheck dryrun tests/wrapper.sh engine/checks.sh engine/tests/browser/run.sh .github/links.sh .github/versions.sh
     - run: sh tests/wrapper.sh
+    - run: shellcheck install.sh tests/install.sh && sh tests/install.sh
     - run: ./dryrun unit
     - run: ./dryrun lint
     - name: Find out what this change affects
