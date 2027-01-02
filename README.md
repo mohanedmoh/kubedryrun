@@ -10,8 +10,6 @@ There are 122 questions so far, and 45 of them count for more than one exam: the
 
 ⭐ **If kubedryrun is useful to you, [star it on GitHub](https://github.com/mohanedmoh/kubedryrun).** It helps other people find it, and any of them can add a question.
 
-![An exam: the question on the left, a terminal on the right, and the time that is left](docs/pictures/exam.png)
-
 ## Start
 
 You only need [Docker](https://docs.docker.com/get-docker/). Everything else runs in containers.
