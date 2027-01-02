@@ -7,13 +7,14 @@ here=$(CDPATH='' cd -- "$(dirname -- "$0")/.." && pwd)
 tmp=$(mktemp -d "${TMPDIR:-/tmp}/dryrun-test.XXXXXX")
 trap 'rm -r "$tmp"' EXIT
 failed=0
+says="$tmp/says" # what the fake docker prints when a download fails
 
 # A copy of the repo in a folder with a space in its name, and a PATH without the real docker.
 repo="$tmp/my repo"
 mkdir "$repo" "$tmp/tools" "$tmp/docker"
 cp -R "$here/dryrun" "$here/versions.env" "$here/images" "$repo/"
 : > "$repo/images.lock"
-for tool in sh cat cksum cut dirname grep id printf pwd sed sleep tr; do
+for tool in sh cat cksum cut dirname grep id printf pwd sed sleep tail tr; do
   path=$(command -v "$tool") && [ -x "$path" ] && ln -s "$path" "$tmp/tools/$tool"
 done
 
@@ -28,8 +29,8 @@ case "$1 ${2:-}" in
   "context inspect") echo "unix:///run/user/1000/docker.sock" ;;
   "image inspect")   [ "${IMAGE:-there}" = there ] ;;
   "ps "*)            [ "${RUNNING:-}" ] && echo 0123456789ab; true ;;
-  "build "*)         [ "${BUILD:-works}" = works ] ;;
-  "pull "*)          [ "${PULL:-}" = works ] ;;
+  "build "*)         [ "${BUILD:-works}" = works ] || { cat "${SAYS:-/dev/null}"; exit 1; } ;;
+  "pull "*)          [ "${PULL:-}" = works ] || { cat "${SAYS:-/dev/null}" >&2; exit 1; } ;;
   "run "*)           exit "${EXIT:-0}" ;;
 esac
 FAKE
@@ -123,9 +124,11 @@ dry IMAGE=missing PULL=works -- lint
 is 0 "$code"; has "[pull] [-q] [ghcr.io/mohanedmoh/kubedryrun-engine@sha256:0123]" "$log"; hasnt "[build]" "$log"; has "[run]" "$log"
 has "docker [tag] [ghcr.io/mohanedmoh/kubedryrun-engine@sha256:0123] [$wanted]" "$log"
 
-test_that "if the download fails, it is built"
-dry IMAGE=missing -- lint
-has "[pull]" "$log"; has "[build]" "$log"; has "[run]" "$log"
+test_that "if the download fails, it is built, and it says why"
+printf 'Error response from daemon: error from registry: denied\n' > "$says"
+dry IMAGE=missing "SAYS=$says" -- lint
+is 0 "$code"; has "[pull]" "$log"; has "[build]" "$log"; has "[run]" "$log"
+has "built here instead" "$out"; has "from registry: denied" "$out"; has "docker logout" "$out"
 
 test_that "nothing is downloaded when the image is there"
 dry -- lint
@@ -134,6 +137,26 @@ hasnt "[pull]" "$log"
 test_that "a failed build is reported and nothing is started"
 dry IMAGE=missing BUILD=fails -- lint
 is 1 "$code"; has "could not be built" "$out"; hasnt "[run]" "$log"
+
+test_that "a failed build shows its reason, and plain words if the cause is known"
+for case in \
+  'toomanyrequests: You have reached your pull rate limit|Wait a few hours' \
+  'unexpected status from HEAD request: 429 Too Many Requests|Wait a few hours' \
+  'unexpected status from HEAD request: 401 Unauthorized|docker logout' \
+  'unauthorized: incorrect username or password|docker logout' \
+  'error from registry: denied|docker logout' \
+  'dial tcp: lookup registry-1.docker.io: no such host|could not be reached' \
+  'net/http: TLS handshake timeout|could not be reached' \
+  'tls: failed to verify certificate: x509: certificate signed by unknown authority|company proxy'; do
+  printf 'ERROR: %s\n' "${case%|*}" > "$says"
+  dry IMAGE=missing BUILD=fails "SAYS=$says" -- lint
+  is 1 "$code"; has "${case%|*}" "$out"; has "${case#*|}" "$out"; has "could not be built" "$out"
+done
+
+test_that "an unknown reason is shown as it is"
+printf 'open /x: permission denied: something new\n' > "$says"
+dry IMAGE=missing BUILD=fails "SAYS=$says" -- lint
+has "something new" "$out"; has "The reason is above" "$out"; hasnt "docker logout" "$out"; hasnt "could not be reached" "$out"
 
 test_that "the image name changes with the versions"
 dry -- lint; before=$(printf '%s\n' "$log" | grep 'image\] \[inspect')
@@ -207,6 +230,11 @@ is 1 "$code"; has "short report" "$out"; has "did not start" "$out"
 test_that "doctor still reports when the engine image cannot be built"
 dry IMAGE=missing BUILD=fails -- doctor
 is 1 "$code"; has "short report" "$out"; has "cannot be prepared" "$out"; hasnt "[run]" "$log"
+
+test_that "doctor names a known reason why the engine image cannot be built, and no more"
+echo "x509: certificate signed by unknown authority, says the machine of somebody" > "$tmp/says"
+dry IMAGE=missing BUILD=fails "SAYS=$tmp/says" -- doctor
+has "The certificate of the server is not trusted" "$out"; hasnt "somebody" "$out"
 
 test_that "doctor builds the engine image if it has to"
 dry IMAGE=missing -- doctor

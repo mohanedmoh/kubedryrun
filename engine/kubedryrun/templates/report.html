@@ -45,6 +45,7 @@
     <details class="inner"><summary>Solution</summary><pre>{{ solution(task) }}</pre></details>
     <p>Read more: {% for link in task.scenario.docs %}<a href="{{ link }}" target="_blank" rel="noopener noreferrer">{{ link.rstrip("/").rsplit("/", 1)[1].replace("-", " ") }}</a>{{ ", " if not loop.last }}{% endfor %}</p>
     {% if task.scenario.based_on %}<p>The idea comes from: {% for link in task.scenario.based_on %}<a href="{{ link }}" target="_blank" rel="noopener noreferrer">{{ link.split("://")[-1] }}</a>{{ ", " if not loop.last }}{% endfor %}</p>{% endif %}
+    <p><a href="https://github.com/mohanedmoh/kubedryrun/issues/new?template=wrong-check.yml&amp;scenario={{ task.scenario.name }}" target="_blank" rel="noopener noreferrer">Is a check of this task wrong? Tell us</a></p>
     {% if not open %}<p class="steps"><button type="button" data-post="/practise/{{ task.scenario.name }}">Try again</button></p>{% endif %}
   </details>
   {% endfor %}
