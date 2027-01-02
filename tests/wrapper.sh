@@ -71,7 +71,7 @@ dry --
 hasnt docker.sock "$log"; is 0 "$code"
 
 test_that "commands that need clusters get the socket and a fixed name"
-for c in test try reset exam down "unit --cluster"; do
+for c in test try reset exam open down "unit --cluster"; do
   # shellcheck disable=SC2086
   dry -- $c
   has "[/var/run/docker.sock:/var/run/docker.sock]" "$log"; has "[--name] [kubedryrun-engine]" "$log"; hasnt "[--user]" "$log"
@@ -79,6 +79,8 @@ done
 
 test_that "only the page gets a port, and only this machine can reach it"
 dry -- exam
+has "[-p] [127.0.0.1::8000]" "$log"
+dry -- open
 has "[-p] [127.0.0.1::8000]" "$log"
 dry -- try some-task --browser
 has "[-p] [127.0.0.1::8000]" "$log"

@@ -28,6 +28,8 @@ If kubedryrun runs on another machine, forward the port in that address to your 
 
 Ctrl+C closes the page and stops the clock. `./dryrun exam` goes on where you stopped, with all your work still there.
 
+`./dryrun open` opens a start page. There you can start an exam or go on with one, practise your weakest skills, and read the reports of earlier exams.
+
 In the CKA, up to three tasks are about a cluster that is broken: a node that is not ready, an API server that does not answer, a backup of etcd. In the CKS, they change the API server, the kubelet or a whole node. Each of them has a cluster of its own with a second machine, and `ssh worker` takes you there. If you reset such a task, its whole cluster is put back within half a minute.
 
 ## Practise one question
@@ -80,6 +82,7 @@ Checking ...
 ./dryrun try --failed                everything that you tried but did not solve
 ./dryrun try --skill <skill>         everything on one official skill
 ./dryrun try <name> --browser        solve it on the exam page
+./dryrun open                        the start page in the browser: take an exam, practise, and read earlier reports
 ./dryrun exam [<exam>]               a timed exam in the browser, or go on with an unfinished one
 ./dryrun exam --seed <number>        the same number gives the same tasks, whatever you tried before
 ./dryrun exam --discard              throw an unfinished exam away

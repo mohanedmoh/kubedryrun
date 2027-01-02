@@ -16,7 +16,7 @@ from datetime import datetime
 from fractions import Fraction
 from pathlib import Path
 
-from . import Problem, progress, store
+from . import Problem, progress, reports, store
 from .exams import Exam, load_exam
 from .grade import Grade, Result, grade
 from .hosts import Host, ensure_all, rebuild, room_for_own, wake
@@ -259,6 +259,7 @@ class Session:
         """Adds the results to the learner's progress. Only then the exam is not protected any more."""
         if self.state == "done":
             return
+        reports.keep(self)
         graded = [task for task in self.tasks if task.grade and not task.grade.problem]
         for task in graded:
             progress.save(
@@ -270,7 +271,7 @@ class Session:
                 attempted=task.grade.points > 0 if task.attempted is None else task.attempted,
                 resets=task.resets,
             )
-        progress.save_exam(self.run, float(self.score().low), self.exam.pass_mark, len(self.tasks) - len(graded))
+        progress.save_exam(self.run, self.score(), len(self.tasks) - len(graded))
         self.state = "done"
         self.save()
 
@@ -314,16 +315,29 @@ def load(clock: Callable[[], float] = time.monotonic) -> Session | None:
     return session
 
 
-def discard() -> bool:
-    """Throws an unfinished exam away, also one that cannot be read. Returns whether there was one."""
+def unfinished() -> bool:
+    """Whether there is an unfinished exam. One that cannot be read counts too, because nobody knows what is in it."""
     try:
         session = load()
-        unfinished = bool(session) and session.state != "done"
     except Problem:
-        unfinished = True
-    if unfinished:
+        return True
+    return bool(session) and session.state != "done"
+
+
+def discard() -> bool:
+    """Throws an unfinished exam away. Returns whether there was one."""
+    found = unfinished()
+    if found:
         shutil.rmtree(store.STORE / "exam")
-    return unfinished
+    return found
+
+
+def clear() -> None:
+    """Forgets all results and all finished exams. An unfinished one stays as it is."""
+    if not unfinished():
+        shutil.rmtree(store.STORE / "exam", ignore_errors=True)
+    shutil.rmtree(store.STORE / reports.FOLDER, ignore_errors=True)
+    (store.STORE / progress.FILE).unlink(missing_ok=True)
 
 
 def protect() -> None:

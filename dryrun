@@ -13,10 +13,10 @@ error=$(docker version 2>&1 >/dev/null) || stop "Docker does not answer. $error"
 # Only these commands work with clusters. The others get neither Docker nor a network.
 clusters=no page=no
 case "${1:-}" in
-  test | try | reset | exam | down | images) clusters=yes ;;
+  test | try | reset | exam | open | down | images) clusters=yes ;;
   unit) case " $* " in *" --cluster "*) clusters=yes ;; esac ;;
 esac
-case " $* " in " exam "* | " try "*" --browser "*) page=yes ;; esac
+case " $* " in " exam "* | " open "* | " try "*" --browser "*) page=yes ;; esac
 
 if [ "$clusters" = yes ] && [ -n "$(docker ps -q --filter "name=^$engine\$")" ]; then
   [ "$1" = reset ] || stop "Another kubedryrun is already running. Finish it first, or stop it: docker stop $engine"

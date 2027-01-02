@@ -194,6 +194,14 @@ def try_(args):
         practice.practise(scenarios)
 
 
+@command(("open", "the start page in the browser: take an exam, practise, and read earlier reports"))
+def open_(args):
+    from . import web
+
+    no_more("open", args)
+    web.serve(web.Page(None, "", home=True))
+
+
 @command(
     ("exam [<exam>]", "a timed exam in the browser, or go on with an unfinished one"),
     ("exam --seed <number>", "the same number gives the same tasks, whatever you tried before"),
