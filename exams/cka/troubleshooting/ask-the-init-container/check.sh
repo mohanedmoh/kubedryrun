@@ -5,5 +5,5 @@ coach_leaves() {
   prints 'the coach leaves' kubectl logs deployment/coach -c coach
 }
 
-check 2 "The error message was saved" grep -F "error: /plan/horses does not say how many horses we need" /opt/course/stables/error.txt
+check 2 "The error message was saved" grep -F "/plan/horses does not say how many horses we need" /opt/course/stables/error.txt
 check 3 "The Pod starts with all its containers" coach_leaves

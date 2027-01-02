@@ -1,6 +1,7 @@
+# With --recursive, kubectl lists the fields without their descriptions. That is fine too
 described() {
   prints 'When it is fed' cat /opt/course/zoo/schedule.txt
-  prints 'The hour of the day' cat /opt/course/zoo/schedule.txt
+  prints 'hour\s+<integer>|The hour of the day' cat /opt/course/zoo/schedule.txt
 }
 lions_are_fed() {
   local found

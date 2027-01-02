@@ -19,7 +19,10 @@ plugin_is_on() {
 }
 closed_without_an_answer() {
   plugin_is_on ImagePolicyWebhook
-  prints '^false$' yq '.plugins[] | select(.name == "ImagePolicyWebhook").configuration.imagePolicy.defaultAllow' /etc/kubernetes/turnstile/admission.yaml
+  # The settings of the plugin are in this file, or in another one that it names. Without "defaultAllow", it is false
+  cd /etc/kubernetes/turnstile || return
+  prints '^false$' yq '.plugins[] | select(.name == "ImagePolicyWebhook") | .configuration // load(.path) |
+    .imagePolicy.defaultAllow // false' admission.yaml
 }
 keeps_the_other_plugins() {
   plugin_is_on ImagePolicyWebhook
