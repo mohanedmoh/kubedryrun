@@ -2,6 +2,7 @@
 
 import asyncio
 import json
+import os
 import secrets
 import threading
 import traceback
@@ -82,17 +83,23 @@ class Page:
                     action()
             except Problem as problem:
                 self.failed = str(problem)
-                if not (self.server and self.server.should_exit):  # Ctrl+C stops kind too, and that is no news
+                if not self.closing:
                     say(self.failed)
             except Exception:  # whatever it is, the learner must be able to try again
                 self.failed = "kubedryrun has a problem. ./dryrun shows it."
-                traceback.print_exc()
+                if not self.closing:
+                    traceback.print_exc()
             finally:
                 self.waits_for = ""
                 self.busy.release()
 
         self.thread = threading.Thread(target=run, daemon=True)
         self.thread.start()
+
+    @property
+    def closing(self) -> bool:
+        """After Ctrl+C. That stops kind and everything else too, so their problems are no news."""
+        return bool(self.server and self.server.should_exit)
 
     def begin(self, key: str) -> None:
         session = Session.new(key)
@@ -155,7 +162,7 @@ class Page:
             for t in self.session.tasks
         ]
         data = {"mode": "exam", "tasks": tasks, "state": self.state()}
-        return self.work_page(exam.title, data, exam.docs, sorted(self.session.lost))
+        return self.work_page(exam.title, data, exam.docs, () if self.session.paused else sorted(self.session.lost))
 
     def practice_page(self) -> str:
         scenario = self.practice.scenario
@@ -553,6 +560,8 @@ def serve(page: Page) -> None:
         say("Ctrl+C closes the page. An exam then stops its clock, and you can go on with it later.")
     else:
         say("Ctrl+C closes the page.")
+    if page.session:
+        page.session.since = page.session.clock()  # the learner could not work until now
     stop = keep_working(page)
     try:
         page.server.run()
@@ -562,6 +571,10 @@ def serve(page: Page) -> None:
         stop()
         close_terminal()
         KEY.unlink()
+        if page.thread and page.thread.is_alive():
+            # A command that Docker runs seems to succeed when Ctrl+C stops it, so the thread would go on with the rest
+            say("Stopped.")
+            os._exit(0)
 
 
 def press(path: str) -> dict:
