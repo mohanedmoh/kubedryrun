@@ -5,11 +5,14 @@ passes() {
   done
 }
 runs_again() {
-  local component
+  local port
   # Without a role, an account may do nothing. Before the work, everybody may do everything
   must_fail kubectl auth can-i list secrets --as=system:serviceaccount:barracks:default
-  for component in etcd kube-apiserver kube-controller-manager kube-scheduler; do
-    kubectl -n kube-system wait pod --selector=component=$component --for=condition=Ready --timeout=2s
+  kubectl get --raw=/readyz # asks etcd too
+  # The controller manager and the scheduler are asked directly. If their Pods start while the API server is away,
+  # it can take more than a minute until "kubectl get pod" shows them again
+  for port in 10257 10259; do
+    prints '^ok$' curl --silent --insecure --max-time 2 "https://127.0.0.1:$port/healthz" # lint: not in the question
   done
 }
 
