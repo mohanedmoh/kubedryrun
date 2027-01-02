@@ -1,4 +1,5 @@
 # Opens a pull request when something that is pinned has a newer version. CI proves it like any other change.
+# The Dockerfiles are not here: their versions are arguments from versions.env, which .github/versions.sh watches.
 version: 2
 updates:
 - package-ecosystem: github-actions
@@ -15,7 +16,3 @@ updates:
   groups:
     python:
       patterns: ["*"]
-- package-ecosystem: docker
-  directories: [/images/base, /images/engine, /images/node]
-  schedule:
-    interval: monthly
