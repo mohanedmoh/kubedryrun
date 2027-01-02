@@ -4,7 +4,7 @@ Practice exams for the Certified Kubernetes Application Developer (CKAD), the Ce
 
 An exam opens in your browser: the question on the left, a terminal on the right, and a clock. At the end you get a score by the official weights and the reason for every lost point. You can also practise single questions, in the browser or in your own terminal.
 
-There are 115 questions so far, and 40 of them count for more than one exam: the CKAD has 50 to choose from, the CKA 65 and the CKS 47. Every skill in the three official curricula has at least one. An exam takes 16 questions and starts with those that you have not tried. [Yours](#add-a-question) could be the next one.
+There are 122 questions so far, and 45 of them count for more than one exam: the CKAD has 55 to choose from, the CKA 72 and the CKS 47. Every skill in the three official curricula has at least one. An exam takes 16 questions and starts with those that you have not tried. [Yours](#add-a-question) could be the next one.
 
 ⭐ **If kubedryrun is useful to you, [star it on GitHub](https://github.com/mohanedmoh/kubedryrun).** It helps other people find it, and any of them can add a question.
 
