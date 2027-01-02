@@ -1,5 +1,5 @@
 # The images that ./dryrun may download, with the digest of their content. Everything else is built on your machine.
 # .github/workflows/images.yml publishes new ones from main and prints the lines for this file.
 kubedryrun-base:bed80b0bce6b sha256:d6830de4f978a634a373fd63e49e52ca24bae0f9d613bd7e67b375ea8867ab1d
-kubedryrun-engine:1486791950 sha256:91e0e4cfe497f0e3397d8bd96de0186f60dc36e1fb50f7a78372bba56b39d82f
+kubedryrun-engine:1991708068 sha256:4339f74b04c32848af4279e4c073236f824dd74476d1b766881b925694240f10
 kubedryrun-node:338f504b62e4 sha256:3366aae5d3a8076b4bd47aed9d7148bca43f29ebe87a9ca36bbb7211b20c887d
