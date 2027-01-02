@@ -5,6 +5,7 @@ set -u
 
 here=$(CDPATH='' cd -- "$(dirname -- "$0")/.." && pwd)
 tmp=$(mktemp -d "${TMPDIR:-/tmp}/dryrun-test.XXXXXX")
+tmp=$(CDPATH='' cd -- "$tmp" && pwd) # on macOS, TMPDIR ends in a slash, and then the path has two of them
 trap 'rm -r "$tmp"' EXIT
 failed=0
 says="$tmp/says" # what the fake docker prints when a download fails

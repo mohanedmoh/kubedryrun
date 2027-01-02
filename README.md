@@ -110,7 +110,9 @@ Many other people share questions and labs. We compared 479 repositories about t
 
 Practising needs one cluster, with about 1 GB of memory and 3 GB of disk space. An exam for the CKAD needs two clusters, with about 2.5 GB of memory and 5 GB of disk space. An exam for the CKA or the CKS has up to four clusters, and needs about 5 GB of memory and 10 GB of disk space for all of them. If your machine has less memory to spare, it gets fewer tasks about a broken cluster.
 
-kubedryrun was tested on Linux only. macOS and Windows with WSL2 should work, because everything runs in Docker, but nobody has confirmed it yet. If you try it there, please tell us in an issue.
+kubedryrun was tested on Linux, and on macOS with an Apple processor and Docker Desktop. Macs with an Intel processor and Windows with WSL2 should work, because everything runs in Docker, but nobody has confirmed it yet. If you try it there, please tell us in an issue.
+
+On macOS and Windows, these numbers are about the memory that Docker Desktop may use, and not about the whole machine. You can change it there under Settings, Resources.
 
 kubedryrun leaves your `~/.kube/config`, your other clusters and your other containers alone. It does need control over Docker, and the clusters are privileged containers. [SECURITY.md](SECURITY.md) explains what that means.
 
