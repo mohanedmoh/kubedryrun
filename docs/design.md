@@ -218,6 +218,15 @@ On a Linux machine with 8 CPUs and 10 GB of RAM, with kind v0.33.0 and Kubernete
 | Reset of 24 objects of 21 kinds | 15 to 20 seconds |
 | inotify instances | About 50 per cluster, plus 2 per Pod |
 
+On a Mac with an Apple processor, macOS 27 and Docker Desktop with 8 CPUs and 7.7 GB of memory:
+
+| | |
+|---|---|
+| CKAD exam with 16 tasks | Ready after a minute and a half with new clusters. Graded in 9 seconds |
+| The same exam after all containers were stopped | Goes on after 86 seconds |
+| CKA exam with 16 tasks and two clusters | Ready after three minutes with new clusters. Graded in 9 seconds |
+| A cluster put back from its saved state | 16 to 21 seconds |
+
 An exam needs a higher inotify limit than many Linux systems allow. The default is 128 for all containers together, and two empty clusters already use about 115. One cluster for testing scenarios fits.
 
 ### Resets

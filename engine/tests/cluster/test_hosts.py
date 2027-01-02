@@ -51,6 +51,13 @@ def test_the_candidate_has_the_tools_of_the_exam(host):
     assert done.code == 0, done
 
 
+def test_a_logout_leaves_the_screen_as_it_is(host):
+    shell = "echo exit | TERM=xterm script -qc 'env -u SHLVL bash -l' /dev/null"
+    shown = host.run(shell, user="candidate").out
+    assert "logout" in shown
+    assert "\x1b[2J" not in shown
+
+
 def test_the_shell_has_the_alias_completion_and_prompt(host):
     done = host.run("""bash -ic 'k get nodes -o name; complete -p k; echo "${PS1@P}"; sudo -i whoami' 2>/dev/null""", user="candidate")
     lines = done.out.splitlines()
