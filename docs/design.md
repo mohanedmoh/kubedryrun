@@ -205,6 +205,10 @@ A reset stops the workloads first and deletes the namespace after that. Deleting
 
 The learner is the user 1000 on the node, and so are many programs in Pods. An early version of the reset stopped all processes of that user, and metrics-server with them. Now it only looks at the processes of the node itself.
 
+### Waiting for the first start
+
+New clusters take minutes, and a screen that says nothing looks stuck. So every cluster says which step it is at, and the steps are data: the terminal and the page both show them. In CI, where a line cannot be replaced, there is one line every 30 seconds. What `kind` says goes into `.kubedryrun/kind.log` at once, with the name of the cluster in front of every line.
+
 ### Starting a stopped cluster
 
 After a restart, Kubernetes still shows the old state of its Deployments, so a cluster claims to be ready before it is. The engine asks metrics-server itself, because Kubernetes cannot even delete a namespace while that is down.

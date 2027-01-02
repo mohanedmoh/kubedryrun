@@ -31,6 +31,7 @@ from .practice import Practice
 from .reset import Stuck
 from .scenarios import Scenario, find
 from .session import Session
+from .steps import minutes
 from .terminal import close_terminal, let_in, open_terminal
 
 HERE = Path(__file__).parent
@@ -98,7 +99,7 @@ class Page:
             score=session.score(),
             tasks=session.tasks,
             open=session.state != "done",
-            minutes=clock,
+            minutes=minutes,
             solution=lambda task: task.scenario.solutions[0].read_text().strip(),
             question=lambda task: question(task.scenario),
             percent=lambda part: f"{float(part * 100):.4g}%",
@@ -121,11 +122,6 @@ class Page:
 
 def question(scenario: Scenario) -> str:
     return MARKDOWN.render(scenario.question)
-
-
-def clock(seconds: float) -> str:
-    minutes, rest = divmod(round(seconds), 60)
-    return f"{minutes}:{rest:02}"
 
 
 def shown(grade: Grade, attempted: bool) -> dict:

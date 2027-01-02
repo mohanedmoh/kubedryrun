@@ -22,7 +22,7 @@ cd kubedryrun
 
 For the CKA, it is `./dryrun exam cka`, and for the CKS `./dryrun exam cks`.
 
-The first start downloads the images and creates the clusters. That takes a few minutes for the CKAD, and up to ten for the CKA and the CKS. Then `./dryrun` prints an address for your browser, and the clock starts. As in the real exam, every task names a host, and you go there with `ssh`.
+The first start downloads the images and creates the clusters. That takes a few minutes for the CKAD, and up to ten for the CKA and the CKS. Meanwhile `./dryrun` shows what it does, and writes the details to `.kubedryrun/kind.log`. Then it prints an address for your browser, and the clock starts. As in the real exam, every task names a host, and you go there with `ssh`.
 
 If kubedryrun runs on another machine, forward the port in that address to your own, for example with `ssh -L 49153:localhost:49153 <machine>`.
 

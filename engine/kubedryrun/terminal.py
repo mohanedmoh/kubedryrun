@@ -6,6 +6,7 @@ It has no port on the learner's machine. The engine joins its network, and the p
 import secrets
 
 from .hosts import ENGINE, NETWORK, Host, build, docker, tools
+from .steps import step
 
 BASE = "kubedryrun-base"
 PORT = "7681"
@@ -17,6 +18,7 @@ SHELL = ["dtach", "-A", "/tmp/shell", "-z", "-r", "ctrl_l", "bash", "-l"]
 def open_terminal(hosts: list[Host]) -> str:
     """Starts base and lets it log in to the hosts. Returns the address of its terminal, as the engine sees it."""
     image = base_image()
+    step("terminal", "Starting it")
     close_terminal()
     secret = secrets.token_urlsafe(32)  # the clusters are in this network too, and must not type into the shell
     server = ["ttyd", "--port", PORT, "--writable", "--base-path", f"/{secret}"]
@@ -28,6 +30,7 @@ def open_terminal(hosts: list[Host]) -> str:
     docker("exec", BASE, "sh", "-c", "ssh-keygen -q -t ed25519 -N '' -f ~/.ssh/id_ed25519")
     for host in hosts:
         let_in(host)
+    step("terminal", "Ready", ready=True)
     return f"http://{BASE}:{PORT}/{secret}/"
 
 
