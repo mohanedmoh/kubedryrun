@@ -28,7 +28,7 @@ If kubedryrun runs on another machine, forward the port in that address to your 
 
 Ctrl+C closes the page and stops the clock. `./dryrun exam` goes on where you stopped, with all your work still there.
 
-In the CKA, up to three tasks are about a cluster that is broken: a node that is not ready, an API server that does not answer, a backup of etcd. In the CKS, they change the API server, the kubelet or a whole node. Each of them has a cluster of its own with a second machine, and `ssh worker` takes you there. If you reset such a task, its whole cluster is put back within half a minute.
+In the CKA, up to three tasks are about a cluster that is broken: a node that is not ready, an API server that does not answer, a backup of etcd. In the CKS, they change the API server, the kubelet or a whole node. Each of them has a cluster of its own with a second machine, and `ssh worker` takes you there. If you reset such a task, its whole cluster is put back. That takes between half a minute and a minute and a half, and the clock stops for that time.
 
 ## Practise one question
 

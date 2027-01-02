@@ -5,7 +5,7 @@ from dataclasses import replace
 import pytest
 
 from fakes import FakeHost
-from kubedryrun import Problem, cli, exams as exams_module, hosts, prove, reset, session, start
+from kubedryrun import Problem, cli, exams as exams_module, hosts, prove, reset, session, snapshot, start, state
 from kubedryrun.exams import load_exam
 from kubedryrun.grade import Grade, Result
 from kubedryrun.hosts import Done
@@ -192,6 +192,19 @@ def test_a_shared_cluster_is_only_cleaned(own, machines):
 
 
 # --- starting it ---
+
+
+def test_a_broken_api_server_is_not_asked_for_all_its_objects(monkeypatch):
+    """It may accept a connection and then say nothing, so every question takes ten seconds."""
+    asked = []
+    monkeypatch.setattr(snapshot, "objects", lambda host: asked.append(host) or {})
+    host = FakeHost("tea03")
+    host.nodes = ["tea03", "tea03-worker"]
+    host.run = lambda script, **options: Done(1, "", "no answer") if "readyz" in script else Done(0, "a file", "")
+    broken = state.footprint(host)
+    assert asked == [] and broken == state.footprint(host)
+    host.run = lambda script, **options: Done(0, "a file", "")
+    assert state.footprint(host) != broken and asked == [host]
 
 
 def test_pods_get_ready_before_the_setup_breaks_the_cluster(own, monkeypatch):

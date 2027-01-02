@@ -175,7 +175,7 @@ class Session:
     def rebuild(self, name: str) -> None:
         """Builds a host again, with all its tasks. That takes minutes, so the clock stops.
 
-        An own cluster is only put back, which takes about half a minute."""
+        An own cluster is only put back, which takes about half a minute, and then its task starts again."""
         with self.working:
             self.tick()
             self.must_run()
