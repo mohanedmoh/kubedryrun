@@ -1,8 +1,11 @@
+import os
+import subprocess
 from datetime import UTC, datetime, timedelta
 
 import pytest
 
 from kubedryrun import Problem, start
+from kubedryrun.hosts import Done
 from kubedryrun.scenarios import find
 
 
@@ -101,3 +104,55 @@ def test_scenarios_with_network_policies_need_a_cluster_that_enforces_them(exams
 def test_only_approved_images_are_pulled(exams):
     assert start.images(find("serve-tea", exams)) == ["busybox:1.37"]
     assert start.images(find("boil-water", exams)) == []
+
+
+class ShellHost:
+    """Runs the script here, with a crictl that fails as the file with the same name as the image says."""
+
+    name = "tea01"
+
+    def __init__(self, folder):
+        self.folder = folder
+        (folder / "crictl").write_text(
+            '#!/bin/sh\n[ "$1" = pull ] || exit 1\necho "$2" >> "$0.tries"\n'
+            'n=$(grep -cx "$2" "$0.tries")\nf="${0%/*}/$2.$n"\n[ -f "$f" ] || f="${0%/*}/$2"\n'
+            '[ -f "$f" ] || exit 0\ncat "$f" >&2\nexit 1\n'
+        )
+        (folder / "sleep").write_text("#!/bin/sh\n")
+        for tool in ("crictl", "sleep"):
+            (folder / tool).chmod(0o755)
+
+    def run(self, script, timeout):
+        env = os.environ | {"PATH": f"{self.folder}:{os.environ['PATH']}"}
+        done = subprocess.run(["bash", "-c", script], capture_output=True, text=True, env=env)
+        return Done(done.returncode, done.stdout, done.stderr)
+
+    def tries(self):
+        return (self.folder / "crictl.tries").read_text().split()
+
+
+def test_a_download_that_fails_once_is_not_a_problem(tmp_path):
+    host = ShellHost(tmp_path)
+    (tmp_path / "cup.1").write_text("connection reset by peer\n")
+    start.pull(host, ["cup"])
+    assert host.tries() == ["cup", "cup"]
+
+
+def test_the_error_of_the_last_try_of_each_image_is_shown(tmp_path):
+    host = ShellHost(tmp_path)
+    (tmp_path / "cup").write_text("a log line\ncup: dial tcp: lookup example: no such host\n")
+    (tmp_path / "cup.1").write_text("cup: an earlier error\n")
+    (tmp_path / "pot.1").write_text("pot: an error that went away\n")
+    with pytest.raises(Problem) as raised:
+        start.pull(host, ["cup", "pot"])
+    assert str(raised.value).splitlines()[2:] == ["cup: dial tcp: lookup example: no such host"]
+    assert "could not be reached" in str(raised.value)
+    assert host.tries().count("cup") == 3
+
+
+def test_an_image_that_is_not_there_is_not_asked_for_again(tmp_path):
+    host = ShellHost(tmp_path)
+    (tmp_path / "cup").write_text('level=fatal msg="rpc error: code = NotFound desc = failed to resolve: not found"\n')
+    with pytest.raises(Problem, match="NotFound"):
+        start.pull(host, ["cup"])
+    assert host.tries() == ["cup"]

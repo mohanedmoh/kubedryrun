@@ -10,13 +10,13 @@ import shutil
 import threading
 import time
 from collections.abc import Callable
-from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import ThreadPoolExecutor, as_completed
 from dataclasses import asdict, replace
 from datetime import datetime
 from fractions import Fraction
 from pathlib import Path
 
-from . import Problem, progress, say, store
+from . import Problem, progress, reports, store
 from .exams import Exam, load_exam
 from .grade import Grade, Result, grade
 from .hosts import Host, ensure_all, rebuild, room_for_own, wake
@@ -25,6 +25,7 @@ from .reset import Stuck, footprints, reset_host, reset_scenario
 from .scenarios import counting_for, read_scenario
 from .score import Score, score
 from .start import start
+from .steps import follow, note, step
 
 STATE = "exam/state.json"
 KEPT = ("run", "state", "limit", "used", "current", "clusters")
@@ -62,7 +63,7 @@ class Session:
         seed = random.randrange(1_000_000) if seed is None else seed
         room, wanted = room_for_own(exam), len(exam.own_hosts)
         if room < wanted:
-            say(f"This machine has memory for {room} of {wanted} clusters that a task may break, so there are fewer such tasks.")
+            note(f"This machine has memory for {room} of {wanted} clusters that a task may break, so there are fewer such tasks.")
         small = replace(exam, own_hosts=exam.own_hosts[:room])
         tasks = pick(small, scenarios, tried, seed, min(exam.tasks, len(scenarios)))
 
@@ -80,13 +81,21 @@ class Session:
             task.scenario = read_scenario(exam.path / task.scenario.domain / task.scenario.name, exam)
         return cls(exam, tasks, seed, clock)
 
+    @follow()
     def start(self) -> None:
         """Brings every task to its start, and only then starts the clock."""
         self.hosts = ensure_all(self.exam, sorted({task.host for task in self.tasks}))
+        waiting = len(self.tasks)
+        step("tasks", f"0 of {waiting} are ready")
         with ThreadPoolExecutor(8) as pool:
             list(pool.map(lambda host: reset_host(self.exam, host), self.hosts.values()))
-            list(pool.map(lambda task: start(self.hosts[task.host], task.scenario), self.tasks))
+            started = [pool.submit(start, self.hosts[task.host], task.scenario) for task in self.tasks]
+            for ready, task in enumerate(as_completed(started), 1):
+                task.result()
+                step("tasks", f"{ready} of {waiting} are ready")  # no names, because the learner reads this
+        step("tasks", "Checking that none of them gives points yet")
         self.check_start(self.tasks)
+        step("tasks", "Ready", ready=True)
         self.clusters = {name: host.identity() or "" for name, host in self.hosts.items()}
         self.state, self.since = "running", self.clock()
         self.save()
@@ -104,6 +113,7 @@ class Session:
             for task in tasks:
                 task.untouched = prints.get(task.scenario.name, task.untouched)
 
+    @follow()
     def connect(self) -> None:
         """Finds the clusters again after a restart. A cluster that was replaced has none of the work on it."""
         self.hosts, self.lost = {}, set()
@@ -249,6 +259,7 @@ class Session:
         """Adds the results to the learner's progress. Only then the exam is not protected any more."""
         if self.state == "done":
             return
+        reports.keep(self)
         graded = [task for task in self.tasks if task.grade and not task.grade.problem]
         for task in graded:
             progress.save(
@@ -260,7 +271,7 @@ class Session:
                 attempted=task.grade.points > 0 if task.attempted is None else task.attempted,
                 resets=task.resets,
             )
-        progress.save_exam(self.run, float(self.score().low), self.exam.pass_mark, len(self.tasks) - len(graded))
+        progress.save_exam(self.run, self.score(), len(self.tasks) - len(graded))
         self.state = "done"
         self.save()
 
@@ -304,16 +315,29 @@ def load(clock: Callable[[], float] = time.monotonic) -> Session | None:
     return session
 
 
-def discard() -> bool:
-    """Throws an unfinished exam away, also one that cannot be read. Returns whether there was one."""
+def unfinished() -> bool:
+    """Whether there is an unfinished exam. One that cannot be read counts too, because nobody knows what is in it."""
     try:
         session = load()
-        unfinished = bool(session) and session.state != "done"
     except Problem:
-        unfinished = True
-    if unfinished:
+        return True
+    return bool(session) and session.state != "done"
+
+
+def discard() -> bool:
+    """Throws an unfinished exam away. Returns whether there was one."""
+    found = unfinished()
+    if found:
         shutil.rmtree(store.STORE / "exam")
-    return unfinished
+    return found
+
+
+def clear() -> None:
+    """Forgets all results and all finished exams. An unfinished one stays as it is."""
+    if not unfinished():
+        shutil.rmtree(store.STORE / "exam", ignore_errors=True)
+    shutil.rmtree(store.STORE / reports.FOLDER, ignore_errors=True)
+    (store.STORE / progress.FILE).unlink(missing_ok=True)
 
 
 def protect() -> None:

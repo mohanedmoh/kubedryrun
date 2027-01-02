@@ -1,0 +1,7 @@
+title: Expose an application with a LoadBalancer Service
+skills: [service-types]
+also: {ckad: [services]}
+namespace: boxoffice
+minutes: 5
+docs:
+- https://kubernetes.io/docs/concepts/services-networking/service/

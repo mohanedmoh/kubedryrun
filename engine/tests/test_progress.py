@@ -124,6 +124,17 @@ def test_progress_prints_a_command_that_works(results, exams, capsys):
     assert [s.name for s in choose(names, False, None)] == ["boil-water", "pour-water"]
 
 
+def test_the_weakest_skills_come_with_their_scenarios(results):
+    save("boil-water", 3)
+    save("serve-tea", 1)
+    (demo,) = progress.standings()
+    assert demo.count("partly solved") == 2 and demo.count("partly solved", "cups") == 1
+    assert [(weak.skill, weak.share, [s.name for s in weak.scenarios]) for weak in progress.weakest(demo.now)] == [
+        ("serving", 0.25, ["serve-tea"]),
+        ("heating", 0.75, ["boil-water"]),
+    ]
+
+
 def test_what_failed_is_what_was_tried_but_not_solved(results):
     save("boil-water", 1)
     save("pour-water", 4, help=True)

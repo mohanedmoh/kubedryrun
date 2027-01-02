@@ -174,7 +174,7 @@ def lint(args):
     ("try <name> --browser", "solve it on the exam page"),
 )
 def try_(args):
-    from . import practice, session
+    from . import practice, session, steps
 
     skill = known_skill(take(args, "--skill"))
     names = [arg for arg in args if arg not in ("--failed", "--browser")]
@@ -187,10 +187,20 @@ def try_(args):
         if len(scenarios) > 1:
             raise Problem("The page shows one question at a time: ./dryrun try <name> --browser")
         say(f"Preparing {scenarios[0].name} ...")
-        one = web.Practice(scenarios[0])
-        web.serve(web.Page(None, web.open_terminal([one.host]), practice=one))
+        with steps.follow():
+            one = web.Practice(scenarios[0])
+            terminal = web.open_terminal([one.host])
+        web.serve(web.Page(None, terminal, practice=one))
     elif scenarios:
         practice.practise(scenarios)
+
+
+@command(("open", "the start page in the browser: take an exam, practise, and read earlier reports"))
+def open_(args):
+    from . import web
+
+    no_more("open", args)
+    web.serve(web.Page(None, "", home=True))
 
 
 @command(
@@ -199,7 +209,7 @@ def try_(args):
     ("exam --discard", "throw an unfinished exam away"),
 )
 def exam(args):
-    from . import session, web
+    from . import session, steps, web
     from .exams import all_exams
 
     seed = take(args, "--seed")
@@ -219,17 +229,20 @@ def exam(args):
         if seed or keys and keys[0] != last.exam.key:
             session.protect()
         say(f"Going on with your exam: {last.exam.title}")
-        last.connect()
-        for name in sorted(last.lost):
-            say(f"The cluster {name} was removed or replaced, so the work on it is gone.")
+        begin = last.connect
     else:
         if not keys and len(known) > 1:
             raise Problem(f"Say which one: ./dryrun exam {' or '.join(known)}")
         last = session.Session.new((keys or known)[0], int(seed) if seed else None)
         say(f"Preparing {count(len(last.tasks), 'task')} for the exam {last.exam.title}.")
         say("This takes a few minutes. The clock starts when everything is ready.")
-        last.start()
-    web.serve(web.Page(last, web.open_terminal(list(last.hosts.values()))))
+        begin = last.start
+    with steps.follow():
+        begin()
+        terminal = web.open_terminal(list(last.hosts.values()))
+    for name in sorted(last.lost):
+        say(f"The cluster {name} was removed or replaced, so the work on it is gone.")
+    web.serve(web.Page(last, terminal))
 
 
 @command(("reset <name or number>", "start one question again, while you practise or during an exam"))
@@ -295,6 +308,14 @@ def progress(args):
 
     no_more("progress", args)
     print(progress.summary())
+
+
+@command(("doctor", "check this machine, with a report for an issue"))
+def doctor(args):
+    from . import doctor
+
+    no_more("doctor", args)
+    return doctor.run()
 
 
 @command(("down", "remove our clusters and containers"))

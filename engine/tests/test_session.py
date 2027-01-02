@@ -5,7 +5,7 @@ from fractions import Fraction
 
 import pytest
 
-from kubedryrun import Problem, cli, exams as exams_module, progress, reset, session, store
+from kubedryrun import Problem, cli, exams as exams_module, progress, reset, session, steps, store
 from kubedryrun.exams import load_exam
 from kubedryrun.grade import Grade, Result
 from kubedryrun.scenarios import find
@@ -32,6 +32,17 @@ def test_a_new_exam_prepares_its_hosts_and_then_starts_the_clock(world, clock, e
     assert sorted(world[:2]) == [("reset", "tea01"), ("reset", "tea02")]
     assert {(host, name) for _, host, name in world[2:]} == {(host, name) for _, host, name in names(exam)}
     assert exam.state == "running" and exam.seconds_left() == 30 * 60
+
+
+def test_a_start_counts_the_tasks_and_does_not_name_them(world, monkeypatch):
+    monkeypatch.setattr(steps, "logged", False)
+    exam = Session.new("demo", seed=7)
+    with steps.follow() as now:
+        exam.start()
+        assert now.data()["lines"] == [{"name": "tasks", "text": "Ready", "ready": True}]
+    log = (store.STORE / "kind.log").read_text()
+    assert "tasks  0 of 2 are ready" in log and "tasks  2 of 2 are ready" in log
+    assert not any(task.scenario.name in log for task in exam.tasks)
 
 
 def test_a_broken_setup_does_not_start_an_exam(world, monkeypatch):

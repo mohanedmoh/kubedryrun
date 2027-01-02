@@ -1,0 +1,18 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: ferry
+spec:
+  replicas: 4
+  selector:
+    matchLabels:
+      app: ferry
+  template:
+    metadata:
+      labels:
+        app: ferry
+    spec:
+      terminationGracePeriodSeconds: 1
+      containers:
+      - name: ferry
+        image: nginx:1.28-alpine

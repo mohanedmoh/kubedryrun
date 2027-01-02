@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% block title %}Preparing {{ what }}{% endblock %}
+{% block body %}
+<body class="report">
+<main>
+  <h1>Preparing {{ what }}</h1>
+  <p>The first time, this takes up to ten minutes. The page goes on by itself{% if what == "your exam" %}, and the clock starts when everything is ready{% endif %}.</p>
+  <ul id="lines" class="lines" role="status">
+    {% for line in steps.lines %}<li class="{{ 'ready' if line.ready }}"><span>{{ line.name }}</span> {{ line.text }}</li>{% endfor %}
+  </ul>
+  <p id="notes">{{ steps.notes|join(" ") }}</p>
+  <p><strong id="time">{{ time }}</strong> so far. {{ where }}</p>
+</main>
+<script src="/static/report.js"></script>
+</body>
+{% endblock %}

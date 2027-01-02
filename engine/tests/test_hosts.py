@@ -90,7 +90,9 @@ def test_only_a_recorded_image_is_downloaded(monkeypatch, tmp_path, there, recor
 
     def docker(command, *more, check=True, stdin=None):
         asked.append((command, *more))
-        return "yes" if {"image": there, "pull": ready}.get(command, True) else ""
+        if command == "pull" and not ready:
+            raise Problem("docker pull failed: manifest unknown")
+        return "yes" if there or command != "image" else ""
 
     monkeypatch.setattr(hosts, "docker", docker)
     monkeypatch.setattr(hosts, "LOCK", tmp_path / "images.lock")
@@ -169,3 +171,47 @@ def test_the_password_of_a_proxy_is_not_in_a_message_or_a_log(way_out, monkeypat
     error = 'ERROR: command "docker run -e HTTPS_PROXY=http://me:secret@proxy:3128 -e https_proxy=http://me:secret@proxy:3128" failed'
     assert "secret" not in hosts.explain(error) and "@proxy:3128" in hosts.explain(error)
     assert "secret" not in store.save("kind.log", error).read_text()
+
+
+HEAD = 'failed to resolve reference "x:1": unexpected status from HEAD request to https://x/v2/x/manifests/1: '
+REQUEST = 'failed to do request: Head "https://x/v2/x/manifests/1": '
+
+
+@pytest.mark.parametrize(
+    "error, advice",
+    [
+        (HEAD + "429 Too Many Requests", "Wait a few hours"),
+        ("toomanyrequests: You have reached your unauthenticated pull rate limit.", "Wait a few hours"),
+        (REQUEST + "dial tcp: lookup x on 192.168.65.7:53: no such host", "could not be reached"),
+        (REQUEST + "dial tcp 10.0.0.1:443: i/o timeout", "could not be reached"),
+        (REQUEST + "context deadline exceeded", "could not be reached"),
+        ("W: Failed to fetch http://deb.debian.org  Temporary failure resolving 'deb.debian.org'", "could not be reached"),
+        (REQUEST + "tls: failed to verify certificate: x509: certificate signed by unknown authority", "company proxy"),
+        ("curl: (60) SSL certificate problem: unable to get local issuer certificate", "company proxy"),
+    ],
+)
+def test_a_failed_download_is_explained_and_keeps_its_reason(error, advice):
+    first, reason = hosts.explain_download(error).split("\n", 1)
+    assert advice in first and reason == error
+
+
+@pytest.mark.parametrize("error", [HEAD + "401 Unauthorized", "docker.io/library/x:1: not found"])
+def test_other_download_errors_are_shown_as_they_are(error):
+    """The engine has no login of the learner, so it must not tell them to change theirs."""
+    assert hosts.explain_download(error) == error
+
+
+def test_a_failed_build_shows_the_end_of_its_log(monkeypatch, tmp_path):
+    def docker(command, *more, check=True, stdin=None):
+        if command == "build":
+            log = "\n".join(f"step {n}" for n in range(100))
+            raise Problem(f"docker build failed: {log}\nERROR: 429 Too Many Requests")
+        return ""
+
+    monkeypatch.setattr(hosts, "docker", docker)
+    monkeypatch.setattr(hosts, "LOCK", tmp_path / "images.lock")
+    hosts.LOCK.write_text("")
+    with pytest.raises(Problem) as raised:
+        hosts.build("base", {}, "the terminal")
+    text = str(raised.value)
+    assert "Wait a few hours" in text and "step 99\nERROR: 429" in text and "step 10\n" not in text

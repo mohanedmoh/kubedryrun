@@ -1,0 +1,8 @@
+title: Make another StorageClass the default
+skills: [storage-classes]
+namespace: dyehouse
+minutes: 5
+own_cluster: true
+docs:
+- https://kubernetes.io/docs/concepts/storage/storage-classes/
+- https://kubernetes.io/docs/tasks/administer-cluster/change-default-storage-class/

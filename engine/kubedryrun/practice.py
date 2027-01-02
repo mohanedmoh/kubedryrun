@@ -14,6 +14,7 @@ from .scenarios import Scenario, counting_for, find
 from .snapshot import checksums, objects
 from .start import start
 from .state import footprint
+from .steps import step
 
 
 def choose(names: list[str], failed: bool, skill: str | None) -> list[Scenario]:
@@ -92,7 +93,9 @@ class Practice:
 
     def again(self) -> None:
         reset_host(self.exam, self.host)
+        step("question", "Preparing it")
         start(self.host, self.scenario)
+        step("question", "Ready", ready=True)
         self.untouched, self.begin = traces(self.host, self.scenario), time.monotonic()
         self.resets += 1
 
