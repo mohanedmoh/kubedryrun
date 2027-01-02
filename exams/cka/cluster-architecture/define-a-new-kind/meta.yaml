@@ -1,0 +1,7 @@
+title: Define a new kind of resource
+skills: [operators]
+also: {ckad: [custom-resources]}
+namespace: festival
+minutes: 8
+docs:
+- https://kubernetes.io/docs/tasks/extend-kubernetes/custom-resources/custom-resource-definitions/

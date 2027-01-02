@@ -1,0 +1,80 @@
+{% extends "base.html" %}
+{% block title %}Practice exams{% endblock %}
+{% block body %}
+<body class="report">
+<main>
+  <h1>Practice exams</h1>
+  {% if not locked %}<p>An exam starts with the questions that you have not tried yet.{% if tried %} Your weakest skills are those with the fewest points in your last attempts. A question that you solved with help counts as 0%.{% endif %}</p>{% endif %}
+  {% include "failed.html" %}
+
+  {% if locked %}
+  <section class="notice">
+    {% if unfinished %}
+    <h2>Your exam is not finished</h2>
+    <p>{{ unfinished.exam.title }}, {{ unfinished.tasks|length }} tasks.
+    {% if unfinished.state == "running" %}You have {{ hours(unfinished.seconds_left()) }} left, and the clock waits until you go on.{% else %}The time is over, and your work still has to be graded.{% endif %}</p>
+    {% else %}
+    <h2>Your last exam is damaged</h2>
+    <pre>{{ problem }}</pre>
+    {% endif %}
+    <p>You can start another exam, practise and read earlier reports when this exam is over.</p>
+    <p class="steps">
+      {% if unfinished %}<button type="button" class="main" data-post="/continue">Go on</button>{% endif %}
+      <button type="button" data-post="/discard" data-ask="Throw this exam away?" data-text="This deletes your work on all of its tasks. There will be no grade and no report." data-yes="Throw it away" data-no="Keep it">Throw it away</button>
+    </p>
+  </section>
+  {% endif %}
+
+  {% for it in exams %}
+  <section>
+    <div class="heading">
+      <h2>{{ it.exam.title }}</h2>
+      {% if not locked and it.count %}<button type="button" class="main" data-post="/exam/{{ it.exam.key }}" aria-label="Start the exam {{ it.exam.title }}">Start</button>{% endif %}
+    </div>
+    <p>{{ it.exam.tasks }} tasks in {{ it.exam.minutes }} minutes, {{ it.exam.pass_mark }}% to pass. You have solved {{ it.solved }} of {{ it.count }} questions.</p>
+    <div class="score small">
+      {% for domain in it.domains %}
+      <div class="domain" data-weight="{{ domain.weight }}">
+        <div class="column"><div class="solved" data-height="{{ 100 * domain.solved / (domain.count or 1) }}"></div></div>
+        <p>{{ domain.title }}<br><strong>{{ domain.solved }}</strong> of {{ domain.count }}</p>
+      </div>
+      {% endfor %}
+    </div>
+    {% if it.weakest %}
+    <h3>Your weakest skills</h3>
+    <ul class="weakest">
+      {% for skill, share, scenarios in it.weakest %}
+      <li><strong>{{ "%.0f"|format(share * 100) }}%</strong> <span>{{ skill }}</span>
+        {% if not locked %}<div class="steps">{% for scenario in scenarios %}<button type="button" data-post="/practise/{{ scenario.name }}?exam={{ it.exam.key }}">{{ scenario.title }}</button>{% endfor %}</div>{% endif %}
+      </li>
+      {% endfor %}
+    </ul>
+    {% endif %}
+  </section>
+  {% endfor %}
+
+  {% if taken %}
+  <h2>Earlier exams</h2>
+  <table>
+    <thead><tr><th>Exam</th><th>Date</th><th>Score</th><th>Result</th></tr></thead>
+    <tbody>
+      {% for exam, title, kept in taken %}
+      <tr>
+        <td>{% if kept and not locked %}<a href="/reports/{{ exam.run }}">{{ title }}</a>{% else %}{{ title }}{% endif %}</td>
+        <td>{% with time = exam.time %}{% include "time.html" %}{% endwith %}</td>
+        <td>{{ exam.text }}</td>
+        <td class="{{ 'points full' if exam.passed else 'points lost' if exam.passed == false }}">{{ "Passed" if exam.passed else "Failed" if exam.passed == false else "Open" }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% endif %}
+
+  {% if taken or tried %}
+  <p class="steps"><button type="button" data-post="/clear" data-ask="Clear the history?" data-text="This deletes your results of {{ tried }} question{{ 's' if tried != 1 }}, and {{ taken|length }} exam{{ 's' if taken|length != 1 }} with {{ 'their reports' if taken|length != 1 else 'its report' }}. After that, every question counts as never tried.{% if locked %} Your unfinished exam stays.{% endif %}" data-yes="Delete them" data-no="Keep them">Clear the history</button></p>
+  {% endif %}
+</main>
+{% include "ask.html" %}
+<script src="/static/report.js"></script>
+</body>
+{% endblock %}

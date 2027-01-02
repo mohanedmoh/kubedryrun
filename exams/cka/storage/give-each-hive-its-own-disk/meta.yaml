@@ -1,0 +1,7 @@
+title: Give every Pod of a StatefulSet its own volume
+skills: [persistent-volumes]
+also: {ckad: [volumes, workloads]}
+namespace: apiary
+minutes: 7
+docs:
+- https://kubernetes.io/docs/concepts/workloads/controllers/statefulset/

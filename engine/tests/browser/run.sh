@@ -36,7 +36,10 @@ part() {
 }
 
 part first exam --seed 7
+part unfinished open
 part second exam
 part practice try boil-water --browser
 grep -c '"mode": "exam"' "$work/repo/.kubedryrun/results.jsonl" | grep -qx 2
+part start open
+[ ! -e "$work/repo/.kubedryrun/results.jsonl" ] || { echo "The history is still there"; exit 1; }
 echo "The browser test passed. Pictures: $pictures"

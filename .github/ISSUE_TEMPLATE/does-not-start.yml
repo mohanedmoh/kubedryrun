@@ -1,0 +1,20 @@
+name: It does not start or it crashes
+description: ./dryrun stops with an error, or a cluster or the page does not work
+labels: [bug]
+body:
+- type: textarea
+  id: doctor
+  attributes:
+    label: Report of your machine
+    description: Run `./dryrun doctor` and paste all that it prints. It has no names of you or your machine.
+    render: text
+  validations:
+    required: true
+- type: textarea
+  id: command
+  attributes:
+    label: What you ran, and what happened
+    description: The command and the error message. Please remove names of folders and machines.
+    render: shell
+  validations:
+    required: true

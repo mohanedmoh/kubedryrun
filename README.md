@@ -4,7 +4,7 @@ Practice exams for the Certified Kubernetes Application Developer (CKAD), the Ce
 
 An exam opens in your browser: the question on the left, a terminal on the right, and a clock. At the end you get a score by the official weights and the reason for every lost point. You can also practise single questions, in the browser or in your own terminal.
 
-There are 115 questions so far, and 40 of them count for more than one exam: the CKAD has 50 to choose from, the CKA 65 and the CKS 47. Every skill in the three official curricula has at least one. An exam takes 16 questions and starts with those that you have not tried. [Yours](#add-a-question) could be the next one.
+There are 122 questions so far, and 45 of them count for more than one exam: the CKAD has 55 to choose from, the CKA 72 and the CKS 47. Every skill in the three official curricula has at least one. An exam takes 16 questions and starts with those that you have not tried. [Yours](#add-a-question) could be the next one.
 
 ⭐ **If kubedryrun is useful to you, [star it on GitHub](https://github.com/mohanedmoh/kubedryrun).** It helps other people find it, and any of them can add a question.
 
@@ -22,11 +22,13 @@ cd kubedryrun
 
 For the CKA, it is `./dryrun exam cka`, and for the CKS `./dryrun exam cks`.
 
-The first start downloads the images and creates the clusters. That takes a few minutes for the CKAD, and up to ten for the CKA and the CKS. Then `./dryrun` prints an address for your browser, and the clock starts. As in the real exam, every task names a host, and you go there with `ssh`.
+The first start downloads the images and creates the clusters. That takes a few minutes for the CKAD, and up to ten for the CKA and the CKS. Meanwhile `./dryrun` shows what it does, and writes the details to `.kubedryrun/kind.log`. Then it prints an address for your browser, and the clock starts. As in the real exam, every task names a host, and you go there with `ssh`.
 
 If kubedryrun runs on another machine, forward the port in that address to your own, for example with `ssh -L 49153:localhost:49153 <machine>`.
 
 Ctrl+C closes the page and stops the clock. `./dryrun exam` goes on where you stopped, with all your work still there.
+
+`./dryrun open` opens a start page. There you can start an exam or go on with one, practise your weakest skills, and read the reports of earlier exams.
 
 In the CKA, up to three tasks are about a cluster that is broken: a node that is not ready, an API server that does not answer, a backup of etcd. In the CKS, they change the API server, the kubelet or a whole node. Each of them has a cluster of its own with a second machine, and `ssh worker` takes you there. If you reset such a task, its whole cluster is put back within half a minute.
 
@@ -80,12 +82,14 @@ Checking ...
 ./dryrun try --failed                everything that you tried but did not solve
 ./dryrun try --skill <skill>         everything on one official skill
 ./dryrun try <name> --browser        solve it on the exam page
+./dryrun open                        the start page in the browser: take an exam, practise, and read earlier reports
 ./dryrun exam [<exam>]               a timed exam in the browser, or go on with an unfinished one
 ./dryrun exam --seed <number>        the same number gives the same tasks, whatever you tried before
 ./dryrun exam --discard              throw an unfinished exam away
 ./dryrun reset <name or number>      start one question again, while you practise or during an exam
 ./dryrun list [--skill <skill>]      all scenarios by domain, with your last result
 ./dryrun progress                    what is solved so far, and which skills are weakest
+./dryrun doctor                      check this machine, with a report for an issue
 ./dryrun down                        remove our clusters and containers
 ```
 
@@ -111,7 +115,7 @@ kubedryrun was tested on Linux only. macOS and Windows with WSL2 should work, be
 
 kubedryrun leaves your `~/.kube/config`, your other clusters and your other containers alone. It does need control over Docker, and the clusters are privileged containers. [SECURITY.md](SECURITY.md) explains what that means.
 
-If a cluster does not start because of too few inotify instances, `./dryrun` prints the command that raises the limit.
+If a cluster does not start because of too few inotify instances, `./dryrun` prints the command that raises the limit. `./dryrun doctor` checks this and everything else in this section before you start, and prints a report that you can paste into an issue.
 
 ## How it differs from the real exam
 

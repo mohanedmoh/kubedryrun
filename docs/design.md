@@ -129,13 +129,34 @@ The terminal has no port of its own. The page passes everything on, so there is 
 
 Until the exam is over, the page gets no solutions, no titles and no names of scenarios or checks.
 
+`./dryrun open` shows a start page first. An exam that starts from there is prepared in the background, and the page shows the steps until it is ready. They count the tasks and do not name them. Only a start that failed names the question that is broken, because that exam never begins.
+
+The start page follows the same rules. Everything that changes something is a button that sends a request from the page itself, never a link. The name of an exam, a question or a report in an address is only looked up in the list of those that are there, so it never becomes a path.
+
 ## An unfinished exam is protected
 
 It keeps its clusters and its own copy of the scenarios until it is finished, also when the repository is updated in between. `try`, `test` and `down` refuse to run, because they would wipe the work. `exam --discard` throws the exam away.
 
+The start page offers to go on with it or to throw it away, and nothing else that needs a cluster. Until it is over, the page also hides the earlier reports and the questions of your weakest skills, because the exam may have the same questions.
+
 It remembers each cluster by the ID of its `kube-system` namespace. If a cluster was replaced, the work on it is gone, and its tasks are "not graded".
 
 Resetting one task never rebuilds a cluster by itself, because other tasks live there.
+
+## What is kept
+
+Everything is in `.kubedryrun/`, on this machine only.
+
+| | |
+|---|---|
+| `results.jsonl` | One line for every attempt at a question, and one for every exam |
+| `exam/` | The last exam, with its copy of the scenarios. The next exam replaces it |
+| `reports/` | One file for every finished exam |
+| `kind.log` | What the last start did |
+
+A report has the texts of its questions and solutions in it, so it does not change when a scenario does. That also makes it small: about 30 KB for an exam with 16 tasks. If a question has changed since then, the report says so.
+
+Exams from before there were reports are listed with their score only. Clearing the history on the start page removes the results, the reports and the last exam, but never an unfinished one.
 
 ## A cluster that a task may break
 
@@ -204,6 +225,10 @@ An exam needs a higher inotify limit than many Linux systems allow. The default 
 A reset stops the workloads first and deletes the namespace after that. Deleting the namespace straight away took 49 seconds, because Kubernetes gives every Pod 30 seconds to stop. A container that hangs while it starts would even hold it up for minutes, so the reset ends such a program itself. Volumes that the cluster made for a claim are left to the cluster: when a reset deleted them itself, their folders stayed behind.
 
 The learner is the user 1000 on the node, and so are many programs in Pods. An early version of the reset stopped all processes of that user, and metrics-server with them. Now it only looks at the processes of the node itself.
+
+### Waiting for the first start
+
+New clusters take minutes, and a screen that says nothing looks stuck. So every cluster says which step it is at, and the steps are data: the terminal and the page both show them. In CI, where a line cannot be replaced, there is one line every 30 seconds. What `kind` says goes into `.kubedryrun/kind.log` at once, with the name of the cluster in front of every line.
 
 ### Starting a stopped cluster
 
