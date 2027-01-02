@@ -6,6 +6,7 @@ repo=$(CDPATH='' cd -- "$(dirname -- "$0")" && pwd)
 engine=kubedryrun-engine
 
 stop() { printf '%s\n' "$1" >&2; exit 1; }
+{ true 3<&0; } 2>/dev/null || exec </dev/null # somebody closed the input, and "within" needs one
 
 # One plain sentence about why a download failed, or nothing. The same causes as in engine/kubedryrun/hosts.py,
 # and a wrong login, because only these downloads use yours.
@@ -32,6 +33,7 @@ hide_login() {
     case $address in *@*) ;; *) continue ;; esac
     login=${address%@*}@ hidden=''
     login=${login#*://}
+    [ "$login" != @ ] || continue
     while case $text in *"$login"*) ;; *) false ;; esac; do
       hidden=$hidden${text%%"$login"*}...@
       text=${text#*"$login"}
@@ -214,7 +216,7 @@ case $(ask docker info --format '{{.SecurityOptions}}') in
 esac
 
 set -- "$image" "$@"
-if [ "$clusters" = yes ] || [ $doctor = yes ]; then
+if [ $doctor = yes ] || { [ "$clusters" = yes ] && [ "$2" != down ]; }; then # down needs no network
   way_out
   if [ -n "$http$https" ]; then
     export HTTP_PROXY="$http" HTTPS_PROXY="$https" NO_PROXY="$direct"

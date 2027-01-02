@@ -215,6 +215,11 @@ echo "curl: (5) Unsupported proxy syntax in 'http://me:se*[cret/x@proxy:3128' an
 dry IMAGE=missing BUILD=fails "SAYS=$says" "https_proxy=http://me:se*[cret/x@proxy:3128" -- lint
 is 1 "$code"; has "in 'http://...@proxy:3128' and in 'http://...@proxy:3128'" "$out"; hasnt cret "$out"
 
+test_that "an address with an empty login changes nothing in what is shown"
+echo "pull access denied for kubedryrun-engine@sha256:0123" > "$says"
+dry IMAGE=missing BUILD=fails "SAYS=$says" "https_proxy=http://@proxy:3128" -- lint
+has "kubedryrun-engine@sha256:0123" "$out"
+
 test_that "a proxy on this machine gets the name that it has in a container"
 dry SYSTEM=Darwin HTTP_PROXY=http://me:secret@localhost:3128/ HTTPS_PROXY=127.0.0.1:3129 -- test
 has "proxies: http://me:secret@host.docker.internal:3128/ host.docker.internal:3129" "$out"
@@ -235,6 +240,12 @@ dry IMAGE=missing HTTPS_PROXY=http://localhost:3128 -- test
 is 1 "$code"; has "another address of this machine" "$out"; hasnt "[build]" "$log"
 dry HTTPS_PROXY=http://localhost:3128 -- lint
 is 0 "$code"
+
+test_that "down needs no network, so a wrong proxy or certificate does not stop it"
+for wrong in HTTPS_PROXY=http://localhost:3128 "KUBEDRYRUN_CA=$tmp/nowhere.pem"; do
+  dry "$wrong" -- down
+  is 0 "$code"; has "[down]" "$log"
+done
 
 test_that "a certificate is mounted alone, and nobody can write to it"
 printf '%s\n' '-----BEGIN CERTIFICATE-----' 'MII=' '-----END CERTIFICATE-----' > "$tmp/company.pem"
@@ -271,6 +282,10 @@ hasnt "Cannot connect" "$out"; hasnt "$tmp" "$out"; hasnt "[run]" "$log"
 test_that "doctor reports that the user may not use docker"
 dry DOWN=yes "DENIED=permission_denied_/home/somebody/docker.sock" -- doctor
 has "permission_denied" "$out"; hasnt "somebody" "$out"
+
+test_that "doctor works without an open input"
+LOG="$tmp/log"; out=$(env -i "LOG=$LOG" PATH="$tmp/docker:$tmp/tools" "$repo/dryrun" doctor 2>&1 <&-); code=$?
+is 0 "$code"; hasnt "does not run" "$out"
 
 test_that "doctor does not wait for a docker that hangs"
 for question in version image run; do

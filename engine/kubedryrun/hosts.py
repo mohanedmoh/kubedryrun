@@ -348,7 +348,8 @@ def build(name: str, settings: dict[str, str], use: str) -> str:
             docker("tag", ready, image)
         else:
             options = [f"--build-arg={key}={value}" for key, value in settings.items()]
-            options += [f"--build-arg={name}" for name in proxy.settings()]  # a value may have a password in it
+            if name != "behind-proxy":  # it needs no network, and Docker keeps these in the history of its builds
+                options += [f"--build-arg={key}" for key in proxy.settings()]  # a value may have a password in it
             recipe = (folder / "Dockerfile").read_text()
             if proxy.certificates():
                 options += ["--secret", f"id=certificates,src={proxy.CERTIFICATES}"]

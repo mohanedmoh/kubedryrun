@@ -195,10 +195,11 @@ Falco loads small programs into the Linux kernel, and there is only one kernel f
 
 `./dryrun` passes on `HTTP_PROXY`, `HTTPS_PROXY` and `NO_PROXY`, and the file in `KUBEDRYRUN_CA`. kind gives the three variables to the nodes, and adds to `NO_PROXY` what belongs to the cluster: the Docker network, the nodes, the Pods and the Services. The engine adds `localhost`. That covers names such as `museum.localhost` too, which the questions about Ingress use.
 
-A learner needs more than that, so the nodes get one more layer, `images/behind-proxy`. It trusts the certificates, and it gives the variables to everybody who logs in with `ssh` and to `sudo`. It also takes care of two traps:
+A learner needs more than that, so the nodes get one more layer, `images/behind-proxy`. It trusts the certificates, and it gives the variables to everybody who logs in with `ssh` and to `sudo`. It also takes care of three traps:
 
 - systemd reads a `%` in its settings as a placeholder. With a password such as `p%40ss`, containerd would have no proxy at all.
 - `wget` does not understand networks such as `10.96.0.0/16`. It only compares the end of a name, so it gets a list of all numbers that an address can end with. It never asks the proxy for an address without a name.
+- podman gives the proxy to every container that it starts. The `wget` of BusyBox in such a container would ask the proxy for `127.0.0.1` too, and a correct answer would lose points. So podman keeps the proxy to itself, for downloads and builds.
 
 This layer is built on the learner's machine and needs no network. Everybody else keeps the ready-made image. The proxy and the certificates are part of the checksum of a cluster, but only if there are any, so a change makes a new cluster and nobody else notices.
 
@@ -209,6 +210,8 @@ In a container, `localhost` is the container itself. Docker Desktop and the othe
 The terminal gets none of this, because nothing on it needs the internet.
 
 A password for the proxy is in the settings of the nodes, but not in a name, a log, a message or a report. That needs some care, because other programs show it when something fails: `kind` prints its whole command, and `curl` and `wget` the whole address. So the login is removed from what they say before it is shown or kept. The learner's exam is kept as it is, because a question may have a similar text in it.
+
+Two places are left. `kind` passes the address on as an argument of `docker run`, so other users of the same machine can see it for the moment in which a node starts. And if an image has to be built, Docker keeps the address in the history of its builds, for everybody who may use Docker.
 
 ## Measured
 

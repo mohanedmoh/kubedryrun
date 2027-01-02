@@ -56,6 +56,11 @@ def test_the_login_for_a_proxy_is_hidden(way_out):
     assert proxy.hide_login(text) == "-e HTTP_PROXY=...@proxy:3128 -e HTTPS_PROXY=http://...@proxy:3128 and me@example.com"
 
 
+def test_an_address_with_an_empty_login_changes_nothing(way_out):
+    way_out(HTTP_PROXY="http://@proxy:3128")
+    assert proxy.hide_login("me@proxy and http://@proxy:3128") == "me@proxy and http://@proxy:3128"
+
+
 def test_a_name_without_a_password_is_only_hidden_in_the_address_of_the_proxy(way_out):
     way_out(HTTP_PROXY="http://me@proxy:3128/")
     assert proxy.hide_login("me@tea.example, http://me@proxy:3128") == "me@tea.example, http://...@proxy:3128"

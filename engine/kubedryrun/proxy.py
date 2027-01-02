@@ -48,8 +48,8 @@ def trusting(recipe: str) -> str:
 def hide_login(text: str) -> str:
     """The same text, without the name and the password that the address of a proxy may contain."""
     for address in settings().values():
-        login, at, place = re.sub(r"^\w+://", "", address).rpartition("@")
+        login, _, place = re.sub(r"^\w+://", "", address).rpartition("@")
         host = re.split("[:/]", place)[0]
-        for shown in (login, login.replace("'", "'\"'\"'")) if at else ():  # kind writes commands as a shell needs them
+        for shown in (login, login.replace("'", "'\"'\"'")) if login else ():  # kind writes commands as a shell needs them
             text = text.replace(f"{shown}@{host}", f"...@{host}")
     return text

@@ -161,6 +161,8 @@ def test_a_build_gets_the_proxy_without_its_password_and_the_certificates(way_ou
     _, options, recipe = asked[-1]
     assert "--build-arg=HTTPS_PROXY" in options and "--build-arg=https_proxy" in options and "secret@" not in str(options)
     assert f"id=certificates,src={proxy.CERTIFICATES}" in options
+    hosts.build("behind-proxy", {}, "your network")
+    assert "PROXY" not in str(asked[-1][1])  # it needs no network, and Docker keeps the arguments of each build
     steps = [line for line in recipe.splitlines() if line.startswith("RUN")]
     assert steps and all("--mount=type=secret,id=certificates export SSL_CERT_FILE=" in step for step in steps)
 
