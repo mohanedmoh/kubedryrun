@@ -135,6 +135,9 @@ def footprint(host: "Host") -> str:
     """A checksum of what a learner can change. What a broken cluster does to its nodes and Pods does not count."""
     parts = [host.run(TRACES, node=node).out for node in host.nodes]
     try:
+        # A broken API server may accept a connection and then say nothing. objects() would wait for that many times
+        if host.run("kubectl get --raw=/readyz", timeout=5).code:
+            raise Problem(f"{host.name} does not answer")
         found = snapshot.checksums(snapshot.objects(host))
         parts += sorted(f"{name} {sum}" for name, sum in found.items() if name.kind not in ("Node", "Pod"))
     except Problem:
