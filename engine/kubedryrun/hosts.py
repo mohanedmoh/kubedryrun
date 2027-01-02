@@ -271,8 +271,11 @@ class Host:
         return self.run(script, timeout=within).code == 0
 
 
-def docker(*arguments: str, check=True) -> str:
-    done = subprocess.run(["docker", *arguments], capture_output=True, text=True)
+def docker(*arguments: str, check=True, timeout=None) -> str:
+    try:
+        done = subprocess.run(["docker", *arguments], capture_output=True, text=True, timeout=timeout)
+    except subprocess.TimeoutExpired:
+        raise Problem(f"docker {arguments[0]} does not answer") from None
     if done.returncode and check:
         raise Problem(f"docker {arguments[0]} failed: {done.stderr.strip()}")
     return "" if done.returncode else done.stdout.strip()

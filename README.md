@@ -86,6 +86,7 @@ Checking ...
 ./dryrun reset <name or number>      start one question again, while you practise or during an exam
 ./dryrun list [--skill <skill>]      all scenarios by domain, with your last result
 ./dryrun progress                    what is solved so far, and which skills are weakest
+./dryrun doctor                      check this machine, with a report for an issue
 ./dryrun down                        remove our clusters and containers
 ```
 
@@ -109,7 +110,7 @@ kubedryrun was tested on Linux only. macOS and Windows with WSL2 should work, be
 
 kubedryrun leaves your `~/.kube/config`, your other clusters and your other containers alone. It does need control over Docker, and the clusters are privileged containers. [SECURITY.md](SECURITY.md) explains what that means.
 
-If a cluster does not start because of too few inotify instances, `./dryrun` prints the command that raises the limit.
+If a cluster does not start because of too few inotify instances, `./dryrun` prints the command that raises the limit. `./dryrun doctor` checks this and everything else in this section before you start, and prints a report that you can paste into an issue.
 
 ## How it differs from the real exam
 
