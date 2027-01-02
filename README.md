@@ -26,11 +26,13 @@ If you want to add questions, use `git clone https://github.com/mohanedmoh/kubed
 
 For the CKA, it is `./dryrun exam cka`, and for the CKS `./dryrun exam cks`.
 
-The first start downloads the images and creates the clusters. That takes a few minutes for the CKAD, and up to ten for the CKA and the CKS. Then `./dryrun` prints an address for your browser, and the clock starts. As in the real exam, every task names a host, and you go there with `ssh`.
+The first start downloads the images and creates the clusters. That takes a few minutes for the CKAD, and up to ten for the CKA and the CKS. Meanwhile `./dryrun` shows what it does, and writes the details to `.kubedryrun/kind.log`. Then it prints an address for your browser, and the clock starts. As in the real exam, every task names a host, and you go there with `ssh`.
 
 If kubedryrun runs on another machine, forward the port in that address to your own, for example with `ssh -L 49153:localhost:49153 <machine>`.
 
 Ctrl+C closes the page and stops the clock. `./dryrun exam` goes on where you stopped, with all your work still there.
+
+`./dryrun open` opens a start page. There you can start an exam or go on with one, practise your weakest skills, and read the reports of earlier exams.
 
 In the CKA, up to three tasks are about a cluster that is broken: a node that is not ready, an API server that does not answer, a backup of etcd. In the CKS, they change the API server, the kubelet or a whole node. Each of them has a cluster of its own with a second machine, and `ssh worker` takes you there. If you reset such a task, its whole cluster is put back within half a minute.
 
@@ -84,6 +86,7 @@ Checking ...
 ./dryrun try --failed                everything that you tried but did not solve
 ./dryrun try --skill <skill>         everything on one official skill
 ./dryrun try <name> --browser        solve it on the exam page
+./dryrun open                        the start page in the browser: take an exam, practise, and read earlier reports
 ./dryrun exam [<exam>]               a timed exam in the browser, or go on with an unfinished one
 ./dryrun exam --seed <number>        the same number gives the same tasks, whatever you tried before
 ./dryrun exam --discard              throw an unfinished exam away

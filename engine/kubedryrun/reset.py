@@ -11,6 +11,7 @@ from .hosts import NEW_HOME, Host, checksum, rebuild
 from .scenarios import Scenario
 from .snapshot import Name, baseline, checksums, differences, objects
 from .start import start
+from .steps import step
 from .state import footprint, restore
 
 PATIENCE = 60  # seconds that new objects may take to disappear
@@ -53,13 +54,14 @@ class Stuck(Problem):
 
 def reset_host(exam: Exam, host: Host) -> str:
     """Removes everything that is new on a host. If that is not enough, builds a new cluster."""
+    step(host.name, "Putting it back to its start")
     broken = host.name in exam.own_hosts and not restore(host)
     left = ["it does not start"] if broken else clear_host(host)
-    if not left:
-        return "clean"
-    say(f"{host.name} cannot be cleaned ({left[0]}), so it is built again.")
-    rebuild(exam, host)
-    return "rebuilt"
+    if left:
+        say(f"{host.name} cannot be cleaned ({left[0]}), so it is built again.")
+        rebuild(exam, host)
+    step(host.name, "Ready", ready=True)
+    return "rebuilt" if left else "clean"
 
 
 def clear_host(host: Host) -> list[str]:
