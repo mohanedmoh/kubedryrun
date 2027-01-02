@@ -25,7 +25,7 @@ jobs:
       with:
         fetch-depth: 0
         persist-credentials: false
-    - run: shellcheck dryrun tests/wrapper.sh engine/checks.sh engine/tests/browser/run.sh engine/tests/proxy/run.sh .github/links.sh .github/versions.sh
+    - run: shellcheck dryrun tests/wrapper.sh engine/checks.sh engine/tests/browser/run.sh engine/tests/proxy/run.sh docs/demo/record.sh .github/links.sh .github/versions.sh
     - run: sh tests/wrapper.sh
     - run: shellcheck install.sh tests/install.sh && sh tests/install.sh
     - run: ./dryrun unit

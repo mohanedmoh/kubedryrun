@@ -1,5 +1,8 @@
 blank_issues_enabled: true
 contact_links:
+- name: Question or idea
+  url: https://github.com/mohanedmoh/kubedryrun/discussions
+  about: Ask how something works, or tell us what you would like to have.
 - name: Security problem
   url: https://github.com/mohanedmoh/kubedryrun/security/advisories/new
   about: Please report it privately.

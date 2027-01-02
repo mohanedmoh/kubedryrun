@@ -2,13 +2,13 @@
 
 Practice exams for the Certified Kubernetes Application Developer (CKAD), the Certified Kubernetes Administrator (CKA) and the Certified Kubernetes Security Specialist (CKS), on your own machine. Every question has a solution, and both are tested on a real cluster before the question is added.
 
+![A demo: ./dryrun open shows the three exams, and the CKAD is started. A question about a Service and an Ingress is solved in the terminal next to it. The report says passed, and gives the reason for the lost points. Then the start page has the exam in its history](docs/demo/demo.gif)
+
 An exam opens in your browser: the question on the left, a terminal on the right, and a clock. At the end you get a score by the official weights and the reason for every lost point. You can also practise single questions, in the browser or in your own terminal.
 
 There are 122 questions so far, and 45 of them count for more than one exam: the CKAD has 55 to choose from, the CKA 72 and the CKS 47. Every skill in the three official curricula has at least one. An exam takes 16 questions and starts with those that you have not tried. [Yours](#add-a-question) could be the next one.
 
 ⭐ **If kubedryrun is useful to you, [star it on GitHub](https://github.com/mohanedmoh/kubedryrun).** It helps other people find it, and any of them can add a question.
-
-![An exam: the question on the left, a terminal on the right, and the time that is left](docs/pictures/exam.png)
 
 ## Start
 
@@ -105,6 +105,8 @@ A question is a folder with a few small files. `./dryrun new` creates one that a
 
 [docs/adding-a-scenario.md](docs/adding-a-scenario.md) shows this with an example to type along. [CONTRIBUTING.md](CONTRIBUTING.md) has the rest.
 
+Do you have a question or an idea? Write it in the [discussions](https://github.com/mohanedmoh/kubedryrun/discussions).
+
 ## More to practise
 
 Many other people share questions and labs. We compared 479 repositories about the CKA and 725 about the CKS. [docs/other-cka-repos.md](docs/other-cka-repos.md) and [docs/other-cks-repos.md](docs/other-cks-repos.md) thank those that we can recommend looking at, with their licences.
@@ -113,7 +115,7 @@ Many other people share questions and labs. We compared 479 repositories about t
 
 Practising needs one cluster, with about 1 GB of memory and 3 GB of disk space. An exam for the CKAD needs two clusters, with about 2.5 GB of memory and 5 GB of disk space. An exam for the CKA or the CKS has up to four clusters, and needs about 5 GB of memory and 10 GB of disk space for all of them. If your machine has less memory to spare, it gets fewer tasks about a broken cluster.
 
-kubedryrun was tested on Linux, and on macOS with an Apple processor and Docker Desktop. Macs with an Intel processor and Windows with WSL2 should work, because everything runs in Docker, but nobody has confirmed it yet. If you try it there, please tell us in an issue.
+kubedryrun was tested on Linux, on Windows with WSL2, and on macOS with an Apple processor and Docker Desktop. Macs with an Intel processor should work too, because everything runs in Docker, but nobody has confirmed it yet. If you try it there, please tell us in an issue.
 
 On macOS and Windows, these numbers are about the memory that Docker Desktop may use, and not about the whole machine. You can change it there under Settings, Resources.
 
