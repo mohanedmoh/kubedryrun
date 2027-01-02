@@ -247,6 +247,7 @@ On a Mac with an Apple processor, macOS 27 and Docker Desktop with 8 CPUs and 7.
 | CKAD exam with 16 tasks | Ready after a minute and a half with new clusters. Graded in 9 seconds |
 | The same exam after all containers were stopped | Goes on after 86 seconds |
 | CKA exam with 16 tasks and two clusters | Ready after three minutes with new clusters. Graded in 9 seconds |
+| CKS exam with 16 tasks and four clusters | Ready after 196 seconds with new clusters. Graded in 30 seconds |
 | A cluster put back from its saved state | 16 to 21 seconds |
 | A reset of a task with a cluster of its own | 32 seconds with a stopped kubelet, 83 with a broken API server |
 
