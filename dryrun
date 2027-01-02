@@ -7,10 +7,63 @@ engine=kubedryrun-engine
 
 stop() { printf '%s\n' "$1" >&2; exit 1; }
 
-command -v docker >/dev/null 2>&1 || stop "kubedryrun needs Docker. Get it from https://docs.docker.com/get-docker/"
-error=$(docker version 2>&1 >/dev/null) || stop "Docker does not answer. $error"
+# doctor is for when nothing else works, so no question to Docker may hang
+within() { # seconds command...
+  seconds=$1
+  shift
+  "$@" &
+  job=$!
+  (while [ "$seconds" -gt 0 ]; do sleep 1; seconds=$((seconds - 1)); done; kill -9 "$job") >/dev/null 2>&1 &
+  guard=$!
+  code=0
+  wait "$job" 2>/dev/null || code=$?
+  kill "$guard" 2>/dev/null || true
+  return "$code"
+}
 
-# Only these commands work with clusters. The others get neither Docker nor a network.
+# What doctor says without the engine. No message of another program: it could name the user or the machine.
+report() { # what is wrong, what to do
+  printf 'kubedryrun doctor, short report\n\n'
+  printf '  ok    %-20s  %s\n' kubedryrun "$version" "This machine" "$machine" "Docker client" "${client:-none}"
+  printf '  FAIL  %-20s  %s\n        %s\n\nThe other checks need this one.\n' Docker "$1" "$2"
+  exit 1
+}
+
+doctor=no limit=''
+if [ "${1:-}" = doctor ]; then
+  doctor=yes patience=${KUBEDRYRUN_PATIENCE:-20} client=''
+  version=unknown
+  [ ! -e "$repo/.git" ] || version=$(git --no-optional-locks -C "$repo" describe --tags --always --dirty 2>/dev/null) ||
+    version=unknown
+  system=$(uname -s)
+  [ "$system" != Darwin ] || system=macOS
+  ! grep -qi microsoft /proc/version 2>/dev/null || system=WSL
+  machine="$system $(uname -m)"
+fi
+
+if ! command -v docker >/dev/null 2>&1; then
+  [ $doctor = no ] || report "Docker is not installed" "Get it from https://docs.docker.com/get-docker/"
+  stop "kubedryrun needs Docker. Get it from https://docs.docker.com/get-docker/"
+fi
+if [ $doctor = no ]; then
+  error=$(docker version 2>&1 >/dev/null) || stop "Docker does not answer. $error"
+else
+  client=$(within "$patience" docker version --format '{{.Client.Version}}' 2>/dev/null) || true
+  failed=0
+  error=$(within "$patience" docker version 2>&1 >/dev/null && within "$patience" docker info 2>&1 >/dev/null) || failed=$?
+  restart="Start or restart Docker Desktop or the docker service. The command docker version shows the reason."
+  case "$failed $error" in
+    "0 "*) ;;
+    "137 "*) report "Docker does not answer in $patience seconds" "$restart" ;;
+    *"permission denied"* | *permission_denied*)
+      report "This user may not use Docker (permission_denied)" \
+        "See https://docs.docker.com/engine/install/linux-postinstall/" ;;
+    *) report "Docker does not run" "$restart" ;;
+  esac
+  limit="within 600" # for the download or the build of the image
+fi
+
+# Only these commands work with clusters. The others get neither Docker nor a network, except doctor below.
 clusters=no page=no
 case "${1:-}" in
   test | try | reset | exam | down | images) clusters=yes ;;
@@ -24,17 +77,22 @@ if [ "$clusters" = yes ] && [ -n "$(docker ps -q --filter "name=^$engine\$")" ];
 fi
 
 image=$engine:$(cat "$repo/versions.env" "$repo"/images/engine/* | cksum | cut -d ' ' -f 1)
-if ! docker image inspect "$image" >/dev/null 2>&1; then
+prepare() {
+  ! docker image inspect "$image" >/dev/null 2>&1 || return 0
   echo "Preparing kubedryrun. This is only needed once per version." >&2
   digest=$(sed -n "s/^$image //p" "$repo/images.lock")
   ready=$(sed -n 's/^REGISTRY=//p' "$repo/versions.env")/$engine@$digest
-  if [ -n "$digest" ] && docker pull -q "$ready" >/dev/null 2>&1; then
+  if [ -n "$digest" ] && $limit docker pull -q "$ready" >/dev/null 2>&1; then
     docker tag "$ready" "$image"
   else
-    # shellcheck disable=SC2046 # one word per version, on purpose
-    docker build -q -t "$image" $(sed -n 's/^[A-Z0-9_]*=/--build-arg &/p' "$repo/versions.env") "$repo/images/engine" >/dev/null ||
-      stop "The engine image could not be built. The reason is above."
+    # shellcheck disable=SC2046,SC2086 # one word per version, and "within" with its time, on purpose
+    $limit docker build -q -t "$image" $(sed -n 's/^[A-Z0-9_]*=/--build-arg &/p' "$repo/versions.env") \
+      "$repo/images/engine" >/dev/null
   fi
+}
+if ! prepare; then
+  [ $doctor = no ] || report "The image of the engine cannot be prepared" "Run ./dryrun lint, which shows the reason."
+  stop "The engine image could not be built. The reason is above."
 fi
 
 # With rootless Docker, root in the container is you on this machine.
@@ -47,6 +105,20 @@ case $(docker info --format '{{.SecurityOptions}}') in
     socket=${socket#unix://}
     ;;
 esac
+
+# Next to a running one, and without its name: doctor only looks. So it does not touch an exam.
+if [ $doctor = yes ]; then
+  disk=0
+  if [ "$system" = macOS ]; then # the disk of Docker Desktop grows on the disk of the Mac
+    disk=$(df -Pk "$HOME" 2>/dev/null | { read -r _; read -r _ _ _ free _; echo $((${free:-0} / 1024)); })
+  fi
+  code=0
+  docker run --rm --init -v "$repo:/repo:ro" -v "$socket:/var/run/docker.sock" \
+    -e KUBEDRYRUN_VERSION="$version" -e KUBEDRYRUN_HOST="$machine" -e KUBEDRYRUN_CLIENT="$client" \
+    -e KUBEDRYRUN_HOST_DISK="$disk" "$image" "$@" || code=$?
+  case $code in 0 | 1 | 130) exit "$code" ;; esac
+  report "The engine container did not start (code $code)" "The message above says why. Remove names before you paste it."
+fi
 
 set -- "$image" "$@"
 if [ "$clusters" = yes ]; then

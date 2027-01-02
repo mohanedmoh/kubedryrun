@@ -13,7 +13,7 @@ repo="$tmp/my repo"
 mkdir "$repo" "$tmp/tools" "$tmp/docker"
 cp -R "$here/dryrun" "$here/versions.env" "$here/images" "$repo/"
 : > "$repo/images.lock"
-for tool in sh cat cksum cut dirname grep id printf pwd sed tr; do
+for tool in sh cat cksum cut dirname grep id printf pwd sed sleep tr; do
   path=$(command -v "$tool") && [ -x "$path" ] && ln -s "$path" "$tmp/tools/$tool"
 done
 
@@ -21,7 +21,9 @@ cat > "$tmp/docker/docker" <<'FAKE'
 #!/bin/sh
 { printf 'docker'; for a in "$@"; do printf ' [%s]' "$a"; done; printf '\n'; } >> "$LOG"
 case "$1 ${2:-}" in
-  "version "*)       [ -z "${DOWN:-}" ] || { echo "Cannot connect to the Docker daemon" >&2; exit 1; } ;;
+  "version --format") echo 29.1.0; [ -z "${DOWN:-}" ] ;;
+  "version "*)       [ -z "${HANGS:-}" ] || exec sleep 5
+                     [ -z "${DOWN:-}" ] || { echo "${DENIED:-Cannot connect to the Docker daemon}" >&2; exit 1; } ;;
   "info "*)          echo "${SECURITY:-[name=seccomp]}" ;;
   "context inspect") echo "unix:///run/user/1000/docker.sock" ;;
   "image inspect")   [ "${IMAGE:-there}" = there ] ;;
@@ -31,7 +33,16 @@ case "$1 ${2:-}" in
   "run "*)           exit "${EXIT:-0}" ;;
 esac
 FAKE
-chmod +x "$tmp/docker/docker"
+cat > "$tmp/docker/uname" <<'FAKE'
+#!/bin/sh
+[ "$1" = -s ] && echo "${SYSTEM:-Linux}" || echo x86_64
+FAKE
+cat > "$tmp/docker/df" <<'FAKE'
+#!/bin/sh
+printf 'Filesystem blocks Used Available\n/dev/disk 9000000 1 2097152 1%% /\n'
+FAKE
+chmod +x "$tmp/docker/"*
+cp "$tmp/docker/uname" "$tmp/tools/"
 
 # dry <settings for the fake docker> -- <arguments>: sets $out, $code and $log
 dry() {
@@ -147,6 +158,53 @@ dry "SECURITY=[name=rootless]" -- test
 has "[/run/user/1000/docker.sock:/var/run/docker.sock]" "$log"
 dry "SECURITY=[name=rootless]" -- lint
 has "[--user] [0:0]" "$log"
+
+test_that "doctor reports a missing docker"
+out=$(env -i PATH="$tmp/tools" HOME="$tmp" "$repo/dryrun" doctor 2>&1); code=$?
+is 1 "$code"; has "short report" "$out"; has "Docker is not installed" "$out"; has "Linux x86_64" "$out"
+
+test_that "doctor reports a stopped docker, without the message that may name the user"
+dry DOWN=yes -- doctor
+is 1 "$code"; has "short report" "$out"; has "Docker does not run" "$out"; has "29.1.0" "$out"
+hasnt "Cannot connect" "$out"; hasnt "$tmp" "$out"; hasnt "[run]" "$log"
+
+test_that "doctor reports that the user may not use docker"
+dry DOWN=yes "DENIED=permission_denied_/home/somebody/docker.sock" -- doctor
+has "permission_denied" "$out"; hasnt "somebody" "$out"
+
+test_that "doctor does not wait for a docker that hangs"
+dry DOWN=yes HANGS=yes KUBEDRYRUN_PATIENCE=1 -- doctor
+is 1 "$code"; has "does not answer in 1 seconds" "$out"
+
+test_that "doctor asks docker and the network, changes nothing and has no fixed name"
+dry -- doctor
+is 0 "$code"; has "[run]" "$log"; has "[/var/run/docker.sock:/var/run/docker.sock]" "$log"; has "/my repo:/repo:ro]" "$log"
+has "[KUBEDRYRUN_CLIENT=29.1.0]" "$log"; has "[KUBEDRYRUN_HOST=Linux x86_64]" "$log"; has "[doctor]" "$log"
+hasnt "[--name]" "$log"; hasnt "[--network]" "$log"; hasnt "[rm] [kubedryrun" "$log"; hasnt "[-p]" "$log"
+
+test_that "doctor tells the engine the free disk space of a Mac"
+dry SYSTEM=Darwin HOME=/ -- doctor
+has "[KUBEDRYRUN_HOST=macOS x86_64]" "$log"; has "[KUBEDRYRUN_HOST_DISK=2048]" "$log"
+
+test_that "doctor also runs while another one is running, and stays out of it"
+dry RUNNING=yes -- doctor
+is 0 "$code"; has "[run]" "$log"; hasnt "[exec]" "$log"; hasnt "docker [rm]" "$log"
+
+test_that "doctor finds a problem"
+dry EXIT=1 -- doctor
+is 1 "$code"; hasnt "short report" "$out"
+
+test_that "doctor still reports when the engine cannot start"
+dry EXIT=125 -- doctor
+is 1 "$code"; has "short report" "$out"; has "did not start" "$out"
+
+test_that "doctor still reports when the engine image cannot be built"
+dry IMAGE=missing BUILD=fails -- doctor
+is 1 "$code"; has "short report" "$out"; has "cannot be prepared" "$out"; hasnt "[run]" "$log"
+
+test_that "doctor builds the engine image if it has to"
+dry IMAGE=missing -- doctor
+is 0 "$code"; has "[build]" "$log"; has "[run]" "$log"
 
 if [ "$failed" -gt 0 ]; then echo "$failed problems"; exit 1; fi
 echo "ok    ./dryrun"

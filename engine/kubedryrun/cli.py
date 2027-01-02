@@ -296,6 +296,14 @@ def progress(args):
     print(progress.summary())
 
 
+@command(("doctor", "check this machine, with a report for an issue"))
+def doctor(args):
+    from . import doctor
+
+    no_more("doctor", args)
+    return doctor.run()
+
+
 @command(("down", "remove our clusters and containers"))
 def down(args):
     from . import hosts, session
