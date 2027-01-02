@@ -2,6 +2,8 @@
 
 Practice exams for the Certified Kubernetes Application Developer (CKAD), the Certified Kubernetes Administrator (CKA) and the Certified Kubernetes Security Specialist (CKS), on your own machine. Every question has a solution, and both are tested on a real cluster before the question is added.
 
+![A demo: ./dryrun exam ckad prepares 16 tasks. In the browser, a question about a Service and an Ingress is solved in the terminal next to it. The report says passed, and gives the reason for the lost points](docs/demo/demo.gif)
+
 An exam opens in your browser: the question on the left, a terminal on the right, and a clock. At the end you get a score by the official weights and the reason for every lost point. You can also practise single questions, in the browser or in your own terminal.
 
 There are 122 questions so far, and 45 of them count for more than one exam: the CKAD has 55 to choose from, the CKA 72 and the CKS 47. Every skill in the three official curricula has at least one. An exam takes 16 questions and starts with those that you have not tried. [Yours](#add-a-question) could be the next one.
