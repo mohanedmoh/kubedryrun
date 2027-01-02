@@ -34,7 +34,7 @@ Ctrl+C closes the page and stops the clock. `./dryrun exam` goes on where you st
 
 `./dryrun open` opens a start page. There you can start an exam or go on with one, practise your weakest skills, and read the reports of earlier exams.
 
-In the CKA, up to three tasks are about a cluster that is broken: a node that is not ready, an API server that does not answer, a backup of etcd. In the CKS, they change the API server, the kubelet or a whole node. Each of them has a cluster of its own with a second machine, and `ssh worker` takes you there. If you reset such a task, its whole cluster is put back within half a minute.
+In the CKA, up to three tasks are about a cluster that is broken: a node that is not ready, an API server that does not answer, a backup of etcd. In the CKS, they change the API server, the kubelet or a whole node. Each of them has a cluster of its own with a second machine, and `ssh worker` takes you there. If you reset such a task, its whole cluster is put back. That takes between half a minute and a minute and a half, and the clock stops for that time.
 
 ## Practise one question
 
