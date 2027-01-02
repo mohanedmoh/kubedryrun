@@ -3,7 +3,7 @@
 import os
 from pathlib import Path
 
-from . import ROOT
+from . import ROOT, proxy
 
 STORE = ROOT / ".kubedryrun"
 
@@ -12,7 +12,7 @@ def save(name: str, text: str) -> Path:
     path = STORE / name
     path.parent.mkdir(parents=True, exist_ok=True)
     new = path.with_name(path.name + ".new")
-    new.write_text(text)
+    new.write_text(proxy.hide_login(text))  # the log of kind has the settings of a cluster in it
     os.replace(new, path)  # in one step, so a crash leaves the old file or the new one, and nothing in between
     give_back(path)
     return path

@@ -11,7 +11,7 @@ from fractions import Fraction
 from pathlib import Path
 from urllib.error import HTTPError, URLError
 from urllib.parse import urlsplit
-from urllib.request import Request as Press, urlopen
+from urllib.request import ProxyHandler, Request as Press, build_opener
 
 import uvicorn
 from fastapi import FastAPI, Request, WebSocket, WebSocketDisconnect
@@ -39,6 +39,7 @@ COOKIE = "kubedryrun"
 KEY = Path("/tmp/kubedryrun-key")  # inside the engine, for other commands that run there
 TEMPLATES = Environment(loader=FileSystemLoader(HERE / "templates"), autoescape=True, undefined=StrictUndefined)
 MARKDOWN = MarkdownIt("commonmark", {"html": False})
+urlopen = build_opener(ProxyHandler({})).open  # the terminal and the page are never behind the learner's proxy
 
 
 class Page:
@@ -226,7 +227,7 @@ def create_app(page: Page) -> FastAPI:
         # The guard above does not see this kind of request
         if not (local(browser) and from_the_page(browser) and is_key(browser.cookies.get(COOKIE, ""))):
             return await browser.close(1008)
-        async with connect("ws" + page.terminal.removeprefix("http") + "ws", subprotocols=["tty"]) as ttyd:
+        async with connect("ws" + page.terminal.removeprefix("http") + "ws", subprotocols=["tty"], proxy=None) as ttyd:
             await browser.accept("tty")
 
             async def typed():

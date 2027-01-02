@@ -1,5 +1,12 @@
 """Stand-ins for what the quick tests do not have."""
 
+import re
+from pathlib import Path
+
+# Two real certificates, from the list that the engine has anyway
+LIST = Path("/etc/ssl/certs/ca-certificates.crt").read_text()
+COMPANY, PARTNER, *_ = re.findall("^-----BEGIN CERTIFICATE-----$.*?^-----END CERTIFICATE-----$\n", LIST, re.M | re.S)
+
 
 class Clock:
     now = 1000.0

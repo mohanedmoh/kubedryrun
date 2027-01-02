@@ -22,16 +22,20 @@ cat > "$tmp/docker/docker" <<'FAKE'
 { printf 'docker'; for a in "$@"; do printf ' [%s]' "$a"; done; printf '\n'; } >> "$LOG"
 case "$1 ${2:-}" in
   "version "*)       [ -z "${DOWN:-}" ] || { echo "Cannot connect to the Docker daemon" >&2; exit 1; } ;;
-  "info "*)          echo "${SECURITY:-[name=seccomp]}" ;;
+  "info "*)          case "$*" in *OperatingSystem*) echo "Docker ${SYSTEM:-Engine}" ;; *) echo "${SECURITY:-[name=seccomp]}" ;; esac ;;
   "context inspect") echo "unix:///run/user/1000/docker.sock" ;;
   "image inspect")   [ "${IMAGE:-there}" = there ] ;;
   "ps "*)            [ "${RUNNING:-}" ] && echo 0123456789ab; true ;;
-  "build "*)         [ "${BUILD:-works}" = works ] ;;
+  "build "*)         echo "docker: ${HTTPS_PROXY:-} steps: ${https_proxy:-}" >&2; case "$*" in *" -f -"*) cat >> "$LOG" ;; esac; [ "${BUILD:-works}" = works ] ;;
   "pull "*)          [ "${PULL:-}" = works ] ;;
-  "run "*)           exit "${EXIT:-0}" ;;
+  "run "*)           echo "proxies: ${HTTP_PROXY:-} ${HTTPS_PROXY:-} ${NO_PROXY:-}"; exit "${EXIT:-0}" ;;
 esac
 FAKE
-chmod +x "$tmp/docker/docker"
+cat > "$tmp/docker/uname" <<'FAKE'
+#!/bin/sh
+echo "${UNAME:-Linux}"
+FAKE
+chmod +x "$tmp/docker/docker" "$tmp/docker/uname"
 
 # dry <settings for the fake docker> -- <arguments>: sets $out, $code and $log
 dry() {
@@ -147,6 +151,66 @@ dry "SECURITY=[name=rootless]" -- test
 has "[/run/user/1000/docker.sock:/var/run/docker.sock]" "$log"
 dry "SECURITY=[name=rootless]" -- lint
 has "[--user] [0:0]" "$log"
+
+test_that "without a proxy and a certificate nothing is passed on"
+for empty in "" "HTTP_PROXY= https_proxy= KUBEDRYRUN_CA=" "NO_PROXY=intern.example"; do
+  # shellcheck disable=SC2086
+  dry IMAGE=missing $empty -- test
+  hasnt _PROXY "$log"; hasnt _proxy "$log"; hasnt certificates "$log"; hasnt "[-f]" "$log"
+done
+
+test_that "commands that need clusters get the proxy, and nobody can read its password in a list of processes"
+dry HTTP_PROXY=http://proxy:3128 https_proxy=http://me:secret@proxy:3129 no_proxy=intern.example -- test
+for setting in HTTP_PROXY HTTPS_PROXY NO_PROXY; do has "[-e] [$setting]" "$log"; done
+has "proxies: http://proxy:3128 http://me:secret@proxy:3129 intern.example" "$out"; hasnt secret "$log"
+
+test_that "quick commands need no proxy"
+dry HTTP_PROXY=http://proxy:3128 KUBEDRYRUN_CA=/nowhere -- lint
+is 0 "$code"; hasnt _PROXY "$log"
+
+test_that "a build gets the proxy too"
+dry IMAGE=missing HTTPS_PROXY=http://me:secret@proxy:3128 -- lint
+has "[--build-arg] [https_proxy]" "$log"; hasnt secret "$log"
+
+test_that "a proxy on this machine gets the name that it has in a container"
+dry UNAME=Darwin HTTP_PROXY=http://me:secret@localhost:3128/ HTTPS_PROXY=127.0.0.1:3129 -- test
+has "proxies: http://me:secret@host.docker.internal:3128/ host.docker.internal:3129" "$out"
+dry SYSTEM=Desktop HTTPS_PROXY=http://localhost -- test
+has "proxies:  http://host.docker.internal" "$out"
+dry UNAME=Darwin HTTPS_PROXY=http://localhost.example:3128 -- test
+has "proxies:  http://localhost.example:3128" "$out"
+
+test_that "docker itself runs on this machine, so it still uses the address of the learner"
+dry IMAGE=missing UNAME=Darwin https_proxy=http://localhost:3128 -- test
+has "docker: http://localhost:3128 steps: http://host.docker.internal:3128" "$out"
+has "proxies:  http://host.docker.internal:3128" "$out"
+
+test_that "without such a name, one sentence says what to do"
+dry HTTPS_PROXY=http://me:secret@localhost:3128 -- test
+is 1 "$code"; has "another address of this machine" "$out"; hasnt secret "$out"; hasnt "[run]" "$log"
+dry HTTPS_PROXY=http://localhost:3128 -- lint
+is 0 "$code"
+
+test_that "a certificate is mounted alone, and nobody can write to it"
+printf '%s\n' '-----BEGIN CERTIFICATE-----' 'MII=' '-----END CERTIFICATE-----' > "$tmp/company.pem"
+dry "KUBEDRYRUN_CA=$tmp/company.pem" -- test
+has "[-v] [$tmp/company.pem:/certificates.pem:ro]" "$log"; has "[-e] [SSL_CERT_FILE=/certificates.pem]" "$log"
+dry "KUBEDRYRUN_CA=${tmp#/}/company.pem" -- test
+has "[-v] [//${tmp#/}/company.pem:/certificates.pem:ro]" "$log"
+
+test_that "a build trusts the certificate, and the image is still the same"
+dry IMAGE=missing "KUBEDRYRUN_CA=$tmp/company.pem" -- lint
+has "[--secret] [id=certificates,src=$tmp/company.pem]" "$log"
+has "RUN --mount=type=secret,id=certificates export SSL_CERT_FILE=/run/secrets/certificates; pip install" "$log"
+
+test_that "what is not a certificate is refused"
+printf '0\202\003\001' > "$tmp/company.der"
+dry "KUBEDRYRUN_CA=$tmp/company.der" -- test
+is 1 "$code"; has "openssl x509 -inform der" "$out"; hasnt "[run]" "$log"
+for wrong in "$tmp" "$tmp/nowhere.pem"; do
+  dry "KUBEDRYRUN_CA=$wrong" -- test
+  is 1 "$code"; has "KUBEDRYRUN_CA must be a file" "$out"; hasnt "[run]" "$log"
+done
 
 if [ "$failed" -gt 0 ]; then echo "$failed problems"; exit 1; fi
 echo "ok    ./dryrun"

@@ -23,6 +23,45 @@ if [ "$clusters" = yes ] && [ -n "$(docker ps -q --filter "name=^$engine\$")" ];
   exec docker exec "$engine" python -m kubedryrun "$@"
 fi
 
+# The proxy and the certificates, as a container needs them. This can stop the script, so it is only called when
+# something needs the network.
+http='' https='' direct='' certificates=''
+find_way_out() {
+  http=$(from_inside "${HTTP_PROXY:-${http_proxy:-}}")
+  https=$(from_inside "${HTTPS_PROXY:-${https_proxy:-}}")
+  direct=${NO_PROXY:-${no_proxy:-}}
+  certificates=${KUBEDRYRUN_CA:-}
+  [ -n "$certificates" ] || return 0
+  case $certificates in /*) ;; *) certificates=$PWD/$certificates ;; esac
+  [ -f "$certificates" ] && [ -r "$certificates" ] || stop "KUBEDRYRUN_CA must be a file that you can read, and $certificates is not."
+  grep -q -e '-----BEGIN CERTIFICATE-----' "$certificates" || stop "There is no certificate in $certificates, or not as text (PEM). \
+If it is a DER file, this makes a PEM file from it: openssl x509 -inform der -in <old file> -out <new file>"
+}
+
+# In a container, "localhost" is the container itself. Only Docker on a desktop has a name for this machine.
+from_inside() {
+  address=$(printf '%s\n' "$1" | sed -E 's#^(([A-Za-z0-9]+://)?(.*@)?)(localhost|127\.[0-9.]+|\[::1\])([:/]|$)#\1host.docker.internal\5#')
+  if [ "$address" != "$1" ] && [ "$(uname)" != Darwin ] &&
+    [ "$(docker info --format '{{.OperatingSystem}}')" != "Docker Desktop" ]; then
+    stop "Your proxy is on this machine, and containers cannot reach it as \"localhost\". Let it listen on \
+another address of this machine too, and put that address into HTTP_PROXY and HTTPS_PROXY. \
+If you do not need the proxy: unset HTTP_PROXY HTTPS_PROXY http_proxy https_proxy"
+  fi
+  printf '%s\n' "$address"
+}
+
+build_engine() {
+  if [ -n "$http$https" ]; then
+    # Docker itself looks at the names in capital letters first, and the steps of a build use the others.
+    # Only the names are passed on, because everybody on this machine can see the arguments of a command.
+    export HTTP_PROXY="${HTTP_PROXY:-${http_proxy:-}}" HTTPS_PROXY="${HTTPS_PROXY:-${https_proxy:-}}" NO_PROXY="$direct"
+    export http_proxy="$http" https_proxy="$https" no_proxy="$direct"
+    set -- --build-arg http_proxy --build-arg https_proxy --build-arg no_proxy "$@"
+  fi
+  # shellcheck disable=SC2046 # one word per version, on purpose
+  docker build -q -t "$image" $(sed -n 's/^[A-Z0-9_]*=/--build-arg &/p' "$repo/versions.env") "$@" "$repo/images/engine" >/dev/null
+}
+
 image=$engine:$(cat "$repo/versions.env" "$repo"/images/engine/* | cksum | cut -d ' ' -f 1)
 if ! docker image inspect "$image" >/dev/null 2>&1; then
   echo "Preparing kubedryrun. This is only needed once per version." >&2
@@ -31,9 +70,14 @@ if ! docker image inspect "$image" >/dev/null 2>&1; then
   if [ -n "$digest" ] && docker pull -q "$ready" >/dev/null 2>&1; then
     docker tag "$ready" "$image"
   else
-    # shellcheck disable=SC2046 # one word per version, on purpose
-    docker build -q -t "$image" $(sed -n 's/^[A-Z0-9_]*=/--build-arg &/p' "$repo/versions.env") "$repo/images/engine" >/dev/null ||
-      stop "The engine image could not be built. The reason is above."
+    find_way_out
+    if [ -n "$certificates" ]; then
+      # Every step of the build gets the file, and nothing of it stays in the image
+      sed 's#^RUN #&--mount=type=secret,id=certificates export SSL_CERT_FILE=/run/secrets/certificates; #' \
+        "$repo/images/engine/Dockerfile" | build_engine --secret "id=certificates,src=$certificates" -f -
+    else
+      build_engine
+    fi || stop "The engine image could not be built. The reason is above."
   fi
 fi
 
@@ -52,6 +96,12 @@ set -- "$image" "$@"
 if [ "$clusters" = yes ]; then
   docker rm "$engine" >/dev/null 2>&1 || true # left over after a crash; a running one stays
   set -- --name "$engine" -v "$socket:/var/run/docker.sock" "$@"
+  find_way_out
+  if [ -n "$http$https" ]; then
+    export HTTP_PROXY="$http" HTTPS_PROXY="$https" NO_PROXY="$direct"
+    set -- -e HTTP_PROXY -e HTTPS_PROXY -e NO_PROXY "$@"
+  fi
+  [ -z "$certificates" ] || set -- -e SSL_CERT_FILE=/certificates.pem -v "$certificates:/certificates.pem:ro" "$@"
 else
   set -- --network none --user "$user" "$@"
 fi

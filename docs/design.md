@@ -170,6 +170,23 @@ Falco loads small programs into the Linux kernel, and there is only one kernel f
 | Kubesec | It downloads a schema from the internet for every check. KubeLinter does not |
 | Firewalls on a node | Putting back a cluster restores files, and firewall rules are not files |
 
+## Behind a proxy
+
+`./dryrun` passes on `HTTP_PROXY`, `HTTPS_PROXY` and `NO_PROXY`, and the file in `KUBEDRYRUN_CA`. kind gives the three variables to the nodes, and adds to `NO_PROXY` what belongs to the cluster: the Docker network, the nodes, the Pods and the Services. The engine adds `localhost`. That covers names such as `museum.localhost` too, which the questions about Ingress use.
+
+A learner needs more than that, so the nodes get one more layer, `images/behind-proxy`. It trusts the certificates, and it gives the variables to everybody who logs in with `ssh` and to `sudo`. It also takes care of two traps:
+
+- systemd reads a `%` in its settings as a placeholder. With a password such as `p%40ss`, containerd would have no proxy at all.
+- `wget` does not understand networks such as `10.96.0.0/16`. It only compares the end of a name, so it gets a list of all numbers that an address can end with. It never asks the proxy for an address without a name.
+
+This layer is built on the learner's machine and needs no network. Everybody else keeps the ready-made image. The proxy and the certificates are part of the checksum of a cluster, but only if there are any, so a change makes a new cluster and nobody else notices.
+
+An image that has to be built gets the certificates as a secret of the build. Nothing of them stays in it, so it is the same image with the same name. One step does not work behind every proxy: the engine image downloads kind with the small `wget` of BusyBox, which cannot ask a proxy for an encrypted connection. This only matters after a change to that image, because otherwise Docker downloads it.
+
+In a container, `localhost` is the container itself. Docker Desktop and the other ways to run Docker on a Mac have the name `host.docker.internal` for the learner's machine, so `./dryrun` uses that for a proxy on `localhost`. On Linux there is no such name, and `./dryrun` says what to do.
+
+The terminal gets none of this, because nothing on it needs the internet. A password for the proxy is in the settings of the nodes, but not in a name, a log or a message.
+
 ## Measured
 
 On a Linux machine with 8 CPUs and 10 GB of RAM, with kind v0.33.0 and Kubernetes v1.37.0.

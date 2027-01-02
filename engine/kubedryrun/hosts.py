@@ -12,7 +12,7 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from typing import NamedTuple
 
-from . import ROOT, Problem, say, snapshot, state
+from . import ROOT, Problem, proxy, say, snapshot, state
 from .data import read_lines
 from .exams import Exam
 from .store import save
@@ -252,8 +252,8 @@ class Host:
         return self.run(script, timeout=within).code == 0
 
 
-def docker(*arguments: str, check=True) -> str:
-    done = subprocess.run(["docker", *arguments], capture_output=True, text=True)
+def docker(*arguments: str, check=True, stdin: str | None = None) -> str:
+    done = subprocess.run(["docker", *arguments], input=stdin, capture_output=True, text=True)
     if done.returncode and check:
         raise Problem(f"docker {arguments[0]} failed: {done.stderr.strip()}")
     return "" if done.returncode else done.stdout.strip()
@@ -283,7 +283,17 @@ def checksum(*parts: object) -> str:
 
 
 def node_image(exam: Exam) -> str:
-    return build("node", {"NODE_IMAGE": exam.node_image, **tools("HELM", "YQ")}, "the cluster")
+    image = build("node", {"NODE_IMAGE": exam.node_image, **tools("HELM", "YQ")}, "the cluster")
+    if not behind_proxy():
+        return image
+    certificates = proxy.certificates()
+    return build("behind-proxy", {"NODE_IMAGE": image, "CERTIFICATES": certificates and checksum(certificates)}, "your network")
+
+
+def behind_proxy() -> tuple:
+    """What else goes into a cluster behind a proxy. Nothing for everybody else, so their clusters stay as they are."""
+    needed = proxy.settings(), proxy.certificates()
+    return (*needed, ROOT / "images/behind-proxy") if any(needed) else ()
 
 
 def build(name: str, settings: dict[str, str], use: str) -> str:
@@ -299,8 +309,13 @@ def build(name: str, settings: dict[str, str], use: str) -> str:
         if image in recorded and docker("pull", "-q", ready, check=False):
             docker("tag", ready, image)
         else:
-            arguments = [f"--build-arg={key}={value}" for key, value in settings.items()]
-            docker("build", "-q", "-t", image, *arguments, str(folder))
+            options = [f"--build-arg={key}={value}" for key, value in settings.items()]
+            options += [f"--build-arg={name}" for name in proxy.settings()]  # a value may have a password in it
+            recipe = (folder / "Dockerfile").read_text()
+            if proxy.certificates():
+                options += ["--secret", f"id=certificates,src={proxy.CERTIFICATES}"]
+                recipe = proxy.trusting(recipe)
+            docker("build", "-q", "-t", image, *options, "-f", "-", str(folder), stdin=recipe)
     return image
 
 
@@ -309,7 +324,7 @@ def stamp(exam: Exam, layout: str) -> str:
     folders = ROOT / "images/node", ROOT / "clusters" / layout
     code = PREPARE, WAY_TO_WORKER, PREPARE_WORKER, ADD, PROBE
     code += tuple(inspect.getsource(part) for part in (rebuild, snapshot, state))
-    return checksum(*folders, exam.node_image, tools("HELM", "YQ"), *code)
+    return checksum(*folders, exam.node_image, tools("HELM", "YQ"), *code, *behind_proxy())
 
 
 # --- creating and removing clusters -----------------------------------------
@@ -444,6 +459,7 @@ def check_room(needed: int) -> None:
 
 
 def explain(output: str) -> str:
+    output = proxy.hide_login(output)  # kind shows the whole command that failed
     if "no space left on device" in output:
         return "The disk is full. See what Docker uses with: docker system df"
     if "too many open files" in output:

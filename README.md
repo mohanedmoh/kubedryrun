@@ -109,6 +109,15 @@ kubedryrun was tested on Linux only. macOS and Windows with WSL2 should work, be
 
 kubedryrun leaves your `~/.kube/config`, your other clusters and your other containers alone. It does need control over Docker, and the clusters are privileged containers. [SECURITY.md](SECURITY.md) explains what that means.
 
+Behind a proxy, set `HTTP_PROXY`, `HTTPS_PROXY` and `NO_PROXY` as for other programs. Some companies also replace the certificates of websites. Then name the file with the certificate of your company, in the PEM format:
+
+```sh
+export KUBEDRYRUN_CA=/path/to/company.pem
+./dryrun exam ckad
+```
+
+Keep these settings, because a cluster that was made with others is built again. Docker downloads images itself and does not see them. Its documentation explains how to set the proxy [on Linux](https://docs.docker.com/engine/daemon/proxy/) and [in Docker Desktop](https://docs.docker.com/desktop/settings-and-maintenance/settings/#proxies), and how to add [certificates](https://docs.docker.com/engine/network/ca-certs/).
+
 If a cluster does not start because of too few inotify instances, `./dryrun` prints the command that raises the limit.
 
 ## How it differs from the real exam

@@ -13,6 +13,7 @@ The engine is the Python code in `engine/`. It runs in a container, so there is 
 ./dryrun unit --cluster      # also the tests that need real clusters, about 20 minutes
 sh tests/wrapper.sh          # tests of the ./dryrun script itself
 engine/tests/browser/run.sh  # a whole exam in a real browser, with pictures of every page
+engine/tests/proxy/run.sh    # questions in a network with a proxy as its only way out
 ```
 
 `docs/design.md` explains how the parts fit together and why they are built that way. The engine must not know anything about a particular exam. Everything that belongs to one exam is in its folder in `exams/`, and the engine's own tests use a made-up exam about tea.
