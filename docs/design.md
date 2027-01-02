@@ -206,7 +206,9 @@ An image that has to be built gets the certificates as a secret of the build. No
 
 In a container, `localhost` is the container itself. Docker Desktop and the other ways to run Docker on a Mac have the name `host.docker.internal` for the learner's machine, so `./dryrun` uses that for a proxy on `localhost`. On Linux there is no such name, and `./dryrun` says what to do.
 
-The terminal gets none of this, because nothing on it needs the internet. A password for the proxy is in the settings of the nodes, but not in a name, a log or a message.
+The terminal gets none of this, because nothing on it needs the internet.
+
+A password for the proxy is in the settings of the nodes, but not in a name, a log, a message or a report. That needs some care, because other programs show it when something fails: `kind` prints its whole command, and `curl` and `wget` the whole address. So the login is removed from what they say before it is shown or kept. The learner's exam is kept as it is, because a question may have a similar text in it.
 
 ## Measured
 
