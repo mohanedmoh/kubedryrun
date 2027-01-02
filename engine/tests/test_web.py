@@ -5,6 +5,7 @@ import json
 import os
 import re
 import signal
+import socket
 import threading
 import time
 from dataclasses import replace
@@ -713,6 +714,19 @@ def test_another_command_can_use_the_running_page(served, page, monkeypatch, cap
     shown = capsys.readouterr().err
     assert "http://localhost:4712/?key=the-key" in shown and "./dryrun exam" in shown
     assert not web.KEY.exists()
+
+
+def test_the_printed_address_answers_at_once(served, monkeypatch):
+    asked = []
+
+    def say(text):
+        if "http://localhost" in text:
+            with socket.create_connection(("localhost", web.PORT), timeout=1):
+                asked.append(text)
+
+    monkeypatch.setattr(web, "say", say)
+    served(lambda: None)
+    assert len(asked) == 1
 
 
 def test_a_problem_on_the_page_reaches_the_other_command(served, monkeypatch):
