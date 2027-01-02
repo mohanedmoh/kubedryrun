@@ -7,7 +7,7 @@ set -eu
 repo=$(CDPATH='' cd -- "$(dirname -- "$0")/../../.." && pwd)
 proxy=kubedryrun-proxy
 address="http://me:100%25right@$proxy:3128"
-[ $# -gt 0 ] || set -- allow-frontend-only repair-what-the-scan-found
+[ $# -gt 0 ] || set -- allow-frontend-only build-small-image repair-what-the-scan-found
 
 "$repo/dryrun" down
 work=$(mktemp -d)
