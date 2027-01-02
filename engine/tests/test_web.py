@@ -545,12 +545,14 @@ def test_an_old_report_shows_the_question_and_the_solution_of_its_time(browser, 
     assert all(title in text for title in titles) and "omething else" not in text
     assert "&lt;script&gt;alert(1)" in text and "<script>" not in text
     assert text.count("has changed since") == 2 and 'href="/"' in text
+    assert "Is a check of this task wrong?" not in text  # it may be right today
 
 
 def test_a_question_that_is_gone_cannot_be_tried_again(browser, start, exams):
     run = take_exam(browser, start)
     browser.post("/home")
-    assert browser.get(f"/reports/{run}").text.count("Try again") == 2
+    text = browser.get(f"/reports/{run}").text
+    assert text.count("Try again") == 2 and text.count("Is a check of this task wrong?") == 2
     for scenario in exams.glob("demo/*/*/meta.yaml"):
         scenario.unlink()
     text = browser.get(f"/reports/{run}").text

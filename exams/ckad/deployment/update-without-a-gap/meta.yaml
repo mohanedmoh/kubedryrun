@@ -1,0 +1,7 @@
+title: Update a Deployment without losing capacity
+skills: [rollouts, strategies]
+also: {cka: [application-updates]}
+namespace: jetty
+minutes: 5
+docs:
+- https://kubernetes.io/docs/concepts/workloads/controllers/deployment/
