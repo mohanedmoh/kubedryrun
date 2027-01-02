@@ -31,7 +31,7 @@ if (graded) {
     if (!answer?.ok) return void (graded.textContent = "kubedryrun does not answer. Start ./dryrun exam again, and grading goes on.");
     const state = await answer.json();
     graded.textContent = `${state.graded} of ${count} tasks are graded. This takes about a minute.`;
-    if (state.state === "done" || state.graded === Number(count)) location.reload();
+    if (state.state !== "grading" || state.report) location.reload();
   }, 1000);
 }
 

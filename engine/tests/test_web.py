@@ -308,6 +308,44 @@ def test_a_silent_host_leaves_the_choice_to_the_learner(client, page, monkeypatc
     assert client.post("/keep").status_code == 200 and page.session.state == "done"
 
 
+def test_the_report_waits_until_the_results_are_saved(client, page, monkeypatch):
+    keep, seen = reports.keep, []
+
+    def look_first(session):
+        seen.append((client.get("/").text, client.get("/state").json()))
+        keep(session)
+
+    monkeypatch.setattr(reports, "keep", look_first)
+    client.post("/end")
+    page.work()
+    [(text, state)] = seen
+    assert "Grading your exam" in text and "Grade again" not in text
+    assert state["graded"] == 2 and not state["report"]
+    assert client.get("/state").json()["report"] and "Grading your exam" not in client.get("/").text
+
+
+def test_while_it_grades_again_the_old_report_is_not_shown(client, page, monkeypatch):
+    answers, seen = False, []
+
+    def grade(host, scenario, wait):
+        seen.append((client.get("/").text, client.get("/state").json()))
+        return Grade([Result(True, 4, "all", "")], 4) if answers else Grade([], 4, "it does not answer")
+
+    monkeypatch.setattr(session_module, "grade", grade)
+    client.post("/end")
+    page.work()
+    assert "Grade again" in client.get("/").text and client.get("/state").json()["report"]
+    seen.clear()
+    answers = True
+    client.post("/grade")
+    page.work()
+    assert len(seen) == 2
+    for text, state in seen:
+        assert "Grading your exam" in text and "Grade again" not in text and not state["report"]
+    assert seen[0][1]["graded"] == 0  # the old answers are no grades
+    assert page.session.state == "done" and "Passed with 100%" in client.get("/").text
+
+
 # --- practice ---
 
 

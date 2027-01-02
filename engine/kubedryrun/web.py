@@ -67,8 +67,10 @@ class Page:
             return
         session.tick()
         if session.state == "grading" and self.wants_grade:
-            self.wants_grade = False  # a cluster that does not answer is only asked again when the learner says so
-            session.grade()
+            try:
+                session.grade()
+            finally:  # a cluster that does not answer is only asked again when the learner says so
+                self.wants_grade = False
 
     # --- what takes a while ---
 
@@ -150,10 +152,17 @@ class Page:
             return self.home_page()
         if self.session.state == "running":
             return self.exam_page()
-        graded = all(task.grade for task in self.session.tasks) and not self.wants_grade
-        if self.session.state == "done" or graded:
+        if self.has_report:
             return self.report_page(reports.report(self.session), open=self.session.state != "done")
         return render("grading.html", exam=self.session.exam, count=len(self.session.tasks))
+
+    @property
+    def has_report(self) -> bool:
+        """Not while it grades or saves the results, even if every task already has a grade."""
+        session = self.session
+        if session.state == "grading":
+            return not self.wants_grade and all(task.grade for task in session.tasks)
+        return session.state == "done"
 
     def exam_page(self) -> str:
         exam = self.session.exam
@@ -225,7 +234,8 @@ class Page:
             "limit": session.limit,
             "current": session.current,
             "flags": sorted(session.flags),
-            "graded": sum(task.grade is not None for task in session.tasks),
+            "graded": sum(bool(task.grade and not task.grade.problem) for task in session.tasks),
+            "report": self.has_report,
         }
 
 
