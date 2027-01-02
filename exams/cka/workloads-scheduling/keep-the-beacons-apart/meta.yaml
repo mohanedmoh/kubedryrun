@@ -1,0 +1,6 @@
+title: Keep two Pods off the same node
+skills: [scheduling]
+namespace: headland
+minutes: 6
+docs:
+- https://kubernetes.io/docs/concepts/scheduling-eviction/assign-pod-node/

@@ -4,7 +4,7 @@ Practice exams for the Certified Kubernetes Application Developer (CKAD), the Ce
 
 An exam opens in your browser: the question on the left, a terminal on the right, and a clock. At the end you get a score by the official weights and the reason for every lost point. You can also practise single questions, in the browser or in your own terminal.
 
-There are 115 questions so far, and 40 of them count for more than one exam: the CKAD has 50 to choose from, the CKA 65 and the CKS 47. Every skill in the three official curricula has at least one. An exam takes 16 questions and starts with those that you have not tried. [Yours](#add-a-question) could be the next one.
+There are 122 questions so far, and 45 of them count for more than one exam: the CKAD has 55 to choose from, the CKA 72 and the CKS 47. Every skill in the three official curricula has at least one. An exam takes 16 questions and starts with those that you have not tried. [Yours](#add-a-question) could be the next one.
 
 ⭐ **If kubedryrun is useful to you, [star it on GitHub](https://github.com/mohanedmoh/kubedryrun).** It helps other people find it, and any of them can add a question.
 
@@ -86,6 +86,7 @@ Checking ...
 ./dryrun reset <name or number>      start one question again, while you practise or during an exam
 ./dryrun list [--skill <skill>]      all scenarios by domain, with your last result
 ./dryrun progress                    what is solved so far, and which skills are weakest
+./dryrun doctor                      check this machine, with a report for an issue
 ./dryrun down                        remove our clusters and containers
 ```
 
@@ -111,7 +112,7 @@ On macOS and Windows, these numbers are about the memory that Docker Desktop may
 
 kubedryrun leaves your `~/.kube/config`, your other clusters and your other containers alone. It does need control over Docker, and the clusters are privileged containers. [SECURITY.md](SECURITY.md) explains what that means.
 
-If a cluster does not start because of too few inotify instances, `./dryrun` prints the command that raises the limit.
+If a cluster does not start because of too few inotify instances, `./dryrun` prints the command that raises the limit. `./dryrun doctor` checks this and everything else in this section before you start, and prints a report that you can paste into an issue.
 
 ## How it differs from the real exam
 

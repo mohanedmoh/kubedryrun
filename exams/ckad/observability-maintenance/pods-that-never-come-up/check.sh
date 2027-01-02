@@ -4,6 +4,6 @@ both_run() {
   field rs/leather '{.status.readyReplicas}' 2
 }
 
-check 1 "The reason was saved" grep -E 'ErrImagePull|ImagePullBackOff' /opt/course/tannery/reason.txt
+check 1 "The reason was saved" grep -E 'ErrImagePull|ImagePullBackOff|(Failed to pull|Back-off pulling) image' /opt/course/tannery/reason.txt
 check 1 "The typing mistake is corrected" corrected
 check 2 "Both Pods are ready" both_run

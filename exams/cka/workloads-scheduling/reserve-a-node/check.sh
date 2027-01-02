@@ -7,7 +7,8 @@ freezer_runs() {
   [[ $(nodes_of freezer) == "$worker" ]] || { echo "freezer does not run on $worker"; return 1; }
 }
 node_is_reserved() {
-  field "node/$worker" '{.spec.taints[?(@.key=="cooling")].value}' yes
+  # Twice if the node has the taint with both effects
+  prints '^yes( yes)*$' kubectl get node "$worker" -o jsonpath='{.spec.taints[?(@.key=="cooling")].value}'
   [[ $(nodes_of flowers) != *"$worker"* ]] || { echo "a Pod of flowers is still on $worker"; return 1; }
   ready deployment/flowers
   field deployment/flowers '{.status.readyReplicas}' 2
