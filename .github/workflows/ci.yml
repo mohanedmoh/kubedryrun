@@ -25,9 +25,9 @@ jobs:
       with:
         fetch-depth: 0
         persist-credentials: false
-    - run: shellcheck dryrun install.sh tests/wrapper.sh tests/install.sh engine/checks.sh engine/tests/browser/run.sh
+    - run: shellcheck dryrun tests/wrapper.sh engine/checks.sh engine/tests/browser/run.sh
     - run: sh tests/wrapper.sh
-    - run: sh tests/install.sh
+    - run: shellcheck install.sh tests/install.sh && sh tests/install.sh
     - run: ./dryrun unit
     - run: ./dryrun lint
     - name: Find out what this change affects
