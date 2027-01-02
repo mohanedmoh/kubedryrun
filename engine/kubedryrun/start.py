@@ -14,13 +14,15 @@ SETTLES = 90  # seconds that the Pods of a setup may take to get ready
 MINUTES = {120: "two", 300: "five", 600: "ten"}
 
 # All images at once. A failed download is tried again, unless the image does not exist. Only the error of the last
-# try is printed, and a try has its own limit so that there is time for all three.
+# try is printed. Each try begins at zero, so a slow one gets all the time that is left.
 PULL = """
 pull() {
   for wait in 0 5 15; do
     sleep $wait
-    error=$(timeout 180 crictl pull "$1" 2>&1 >/dev/null) && return
-    [ $? != 124 ] || error="$1: context deadline exceeded after three minutes"
+    left=$((570 - SECONDS))
+    [ $left -gt 0 ] || break
+    error=$(timeout $left crictl pull "$1" 2>&1 >/dev/null) && return
+    [ $? != 124 ] || { error="$1: the download is too slow. It was not done after nine minutes"; break; }
     [[ $error != *"code = NotFound"* ]] || break
   done
   echo "${error##*$'\\n'}" >&2
